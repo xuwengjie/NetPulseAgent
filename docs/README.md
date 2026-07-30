@@ -1,0 +1,52 @@
+# NetPulse Agent 文档中心
+
+这里保存 NetPulse Agent 网络故障诊断 AI Agent 平台的设计、实现、部署和面试讲解材料。
+
+## 推荐阅读顺序
+
+1. [项目讲解材料](interview/01-项目讲解材料.md)
+   - 面向零基础读者和面试官，讲清楚项目设计思路、实现步骤和项目架构。
+
+2. [问题与复盘材料](interview/02-问题与复盘材料.md)
+   - 整理开发过程中的问题、根因、解决方案和技术取舍，适合面试追问。
+
+3. [NetPulse Agent 设计文档](superpowers/specs/2026-07-29-netpulse-agent-design.md)
+   - 记录 V1/V2/V3 的整体演进路线和模块设计。
+
+4. [NetPulse Agent V1 实现计划](superpowers/plans/2026-07-29-netpulse-agent-v1.md)
+   - 记录 V1 从工具层、模型层、服务层到 API 层的实施拆解。
+
+5. [Docker 部署文档](architecture/docker-deployment.md)
+   - 记录 Docker Compose、Redis、Celery、容器运行和排障相关说明。
+
+## 当前项目状态
+
+V1 已完成核心闭环：
+
+- DNS / Ping / TCP / HTTP 网络检测。
+- Docker 容器状态读取。
+- Docker 日志读取和关键词检测。
+- 中文 Agent 诊断报告。
+- PostgreSQL 诊断历史保存。
+- Swagger API 文档。
+- `/client/netpulse` 可视化诊断控制台。
+
+## 常用入口
+
+| 功能 | 地址 |
+| --- | --- |
+| 可视化诊断控制台 | `/client/netpulse` |
+| Client Swagger | `/client/docs` |
+| Backoffice Swagger | `/backoffice/docs` |
+| 健康检查 | `/api/v1/config/health` |
+| 创建诊断任务 | `POST /api/v1/diagnosis/tasks` |
+| 查询诊断历史 | `GET /api/v1/diagnosis/tasks` |
+
+## 面试讲解重点
+
+- 为什么先做确定性工具检测，再生成 Agent 报告。
+- 如何避免大模型直接“猜故障”。
+- FastAPI 异步接口中为什么要把阻塞诊断放入线程池。
+- 为什么通过 Docker Engine API 读取宿主机容器状态，而不是在容器里安装 Docker CLI。
+- 如何处理 Docker socket 权限、chunked 响应和日志关键词误报。
+- 如何从 V1 单次诊断演进到 V2 定时巡检、V3 Agent 自主规划。

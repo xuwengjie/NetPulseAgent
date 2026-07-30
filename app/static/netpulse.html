@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetPulse Agent</title>
+  <style>
+    :root {
+      --paper: #f5f7f3;
+      --panel: #ffffff;
+      --ink: #17211c;
+      --muted: #6a746f;
+      --line: #dce4dd;
+      --cyan: #0f9f8e;
+      --blue: #405bd8;
+      --amber: #d79516;
+      --red: #d24b4b;
+      --green: #239262;
+      --code: #222824;
+      --shadow: 0 18px 50px rgba(23, 33, 28, .08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, rgba(23, 33, 28, .045) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(23, 33, 28, .045) 1px, transparent 1px),
+        var(--paper);
+      background-size: 32px 32px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    .shell {
+      width: min(1480px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 28px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 0 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: conic-gradient(from 140deg, var(--cyan), var(--blue), var(--green), var(--cyan));
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 159, 142, .22);
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 40px);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .72);
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--muted);
+    }
+
+    .dot.healthy,
+    .status-healthy {
+      background: var(--green);
+    }
+
+    .dot.warning,
+    .status-warning {
+      background: var(--amber);
+    }
+
+    .dot.unhealthy,
+    .status-unhealthy {
+      background: var(--red);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr) 460px;
+      gap: 18px;
+      padding-top: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, .88);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      min-height: 58px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      height: 44px;
+      border: 1px solid #cdd8d1;
+      border-radius: 7px;
+      background: #fbfcfa;
+      color: var(--ink);
+      padding: 0 12px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(15, 159, 142, .16);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      height: 42px;
+      border: 0;
+      border-radius: 7px;
+      padding: 0 15px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .btn-primary {
+      color: #fff;
+      background: var(--ink);
+      flex: 1;
+    }
+
+    .btn-secondary {
+      color: var(--ink);
+      background: #e8eee9;
+      border: 1px solid #d1dad3;
+    }
+
+    .btn:disabled {
+      cursor: wait;
+      opacity: .68;
+    }
+
+    .packet-rail {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .packet {
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      background: #fafbf9;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .metric {
+      min-height: 84px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 13px;
+      background: #fbfcfa;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 10px;
+      font-size: 22px;
+      line-height: 1.1;
+    }
+
+    .checks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .check {
+      min-height: 116px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: #ffffff;
+    }
+
+    .check-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .check-name {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 74px;
+      height: 25px;
+      border-radius: 999px;
+      color: white;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .badge.success {
+      background: var(--green);
+    }
+
+    .badge.warning {
+      background: var(--amber);
+    }
+
+    .badge.failed {
+      background: var(--red);
+    }
+
+    .badge.idle {
+      background: #87908b;
+    }
+
+    .check-summary {
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.55;
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .report {
+      white-space: pre-wrap;
+      min-height: 524px;
+      max-height: 620px;
+      overflow: auto;
+      margin: 0;
+      padding: 18px;
+      background: var(--code);
+      color: #edf4ef;
+      font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .history {
+      margin-top: 18px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0;
+      background: #fafbf9;
+    }
+
+    td {
+      word-break: break-word;
+    }
+
+    .empty {
+      color: var(--muted);
+      padding: 18px;
+      text-align: center;
+    }
+
+    .error-box {
+      display: none;
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px solid rgba(210, 75, 75, .32);
+      border-radius: 7px;
+      background: rgba(210, 75, 75, .08);
+      color: #8c2626;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1180px) {
+      .layout {
+        grid-template-columns: 340px minmax(0, 1fr);
+      }
+
+      .report-panel {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .shell {
+        width: min(100% - 20px, 1480px);
+        padding-top: 12px;
+      }
+
+      .topbar,
+      .toolbar,
+      .actions {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .layout,
+      .summary,
+      .checks {
+        grid-template-columns: 1fr;
+      }
+
+      .packet-rail {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .report {
+        min-height: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark">NP</div>
+        <div>
+          <h1>NetPulse Agent</h1>
+          <p class="subtitle">网络故障诊断控制台</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <span class="chip"><span id="live-dot" class="dot"></span><span id="live-label">等待诊断</span></span>
+        <a class="chip" href="/client/docs">Swagger</a>
+      </div>
+    </header>
+
+    <section class="layout">
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">诊断输入</h2>
+        </div>
+        <div class="panel-body">
+          <form id="diagnosis-form">
+            <div class="field">
+              <label for="target-url">目标 URL</label>
+              <input id="target-url" name="target_url" value="http://localhost:8001/api/v1/config/health" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="docker-service">Docker 服务名</label>
+              <input id="docker-service" name="docker_service" value="app" autocomplete="off">
+            </div>
+            <div class="actions">
+              <button id="run-button" class="btn btn-primary" type="submit">开始诊断</button>
+              <button id="reset-button" class="btn btn-secondary" type="button">重置</button>
+            </div>
+          </form>
+          <div class="packet-rail" aria-hidden="true">
+            <div class="packet">DNS</div>
+            <div class="packet">ICMP</div>
+            <div class="packet">TCP</div>
+            <div class="packet">HTTP</div>
+            <div class="packet">Docker</div>
+            <div class="packet">Logs</div>
+          </div>
+          <div id="error-box" class="error-box"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">检测矩阵</h2>
+          <span id="task-label" class="chip">未创建任务</span>
+        </div>
+        <div class="panel-body">
+          <div class="summary">
+            <div class="metric">
+              <span>总体状态</span>
+              <strong id="overall-status">Idle</strong>
+            </div>
+            <div class="metric">
+              <span>HTTP 耗时</span>
+              <strong id="latency">--</strong>
+            </div>
+            <div class="metric">
+              <span>目标端口</span>
+              <strong id="port">--</strong>
+            </div>
+          </div>
+          <div id="checks" class="checks"></div>
+        </div>
+      </section>
+
+      <section class="panel report-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Agent 报告</h2>
+          <span id="report-state" class="chip">暂无报告</span>
+        </div>
+        <pre id="report" class="report">等待诊断结果。</pre>
+      </section>
+    </section>
+
+    <section class="panel history">
+      <div class="panel-head">
+        <h2 class="panel-title">最近诊断</h2>
+        <button id="refresh-history" class="btn btn-secondary" type="button">刷新</button>
+      </div>
+      <div id="history-body"></div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.querySelector("#diagnosis-form");
+    const runButton = document.querySelector("#run-button");
+    const resetButton = document.querySelector("#reset-button");
+    const refreshHistoryButton = document.querySelector("#refresh-history");
+    const errorBox = document.querySelector("#error-box");
+    const checksEl = document.querySelector("#checks");
+    const reportEl = document.querySelector("#report");
+    const liveDot = document.querySelector("#live-dot");
+    const liveLabel = document.querySelector("#live-label");
+    const taskLabel = document.querySelector("#task-label");
+    const reportState = document.querySelector("#report-state");
+    const overallStatus = document.querySelector("#overall-status");
+    const latency = document.querySelector("#latency");
+    const port = document.querySelector("#port");
+    const historyBody = document.querySelector("#history-body");
+
+    const checkLabels = {
+      dns_lookup: "DNS",
+      ping_check: "Ping",
+      tcp_check: "TCP",
+      http_check: "HTTP",
+      docker_status: "Docker 状态",
+      docker_logs: "Docker 日志"
+    };
+
+    const statusLabels = {
+      success: "正常",
+      warning: "警告",
+      failed: "异常",
+      healthy: "正常",
+      unhealthy: "异常",
+      unknown: "未知"
+    };
+
+    function setError(message) {
+      errorBox.style.display = message ? "block" : "none";
+      errorBox.textContent = message || "";
+    }
+
+    function setLiveStatus(status, label) {
+      liveDot.className = `dot ${status || ""}`;
+      liveLabel.textContent = label;
+    }
+
+    function renderChecks(results = []) {
+      checksEl.innerHTML = "";
+      const order = ["dns_lookup", "ping_check", "tcp_check", "http_check", "docker_status", "docker_logs"];
+      const byTool = new Map(results.map((result) => [result.tool, result]));
+
+      order.forEach((tool) => {
+        const result = byTool.get(tool);
+        const status = result?.status || "idle";
+        const item = document.createElement("article");
+        item.className = "check";
+        item.innerHTML = `
+          <div class="check-top">
+            <span class="check-name">${checkLabels[tool]}</span>
+            <span class="badge ${status}">${statusLabels[status] || status}</span>
+          </div>
+          <p class="check-summary">${result?.summary || "等待执行"}</p>
+        `;
+        checksEl.appendChild(item);
+      });
+    }
+
+    function renderTask(task) {
+      const overall = task.overall_status || "unknown";
+      setLiveStatus(overall, statusLabels[overall] || overall);
+      taskLabel.textContent = `任务 #${task.id}`;
+      reportState.textContent = task.summary || "诊断完成";
+      overallStatus.textContent = statusLabels[overall] || overall;
+      port.textContent = task.port || "--";
+      const httpResult = (task.raw_results || []).find((item) => item.tool === "http_check");
+      latency.textContent = httpResult?.data?.response_time_ms ? `${httpResult.data.response_time_ms}ms` : "--";
+      reportEl.textContent = task.agent_report || "无报告内容。";
+      renderChecks(task.raw_results || []);
+    }
+
+    async function parseApiResponse(response) {
+      const payload = await response.json();
+      if (!response.ok || payload.code !== 200) {
+        throw new Error(payload.message || `HTTP ${response.status}`);
+      }
+      return payload.data;
+    }
+
+    async function runDiagnosis(event) {
+      event.preventDefault();
+      setError("");
+      runButton.disabled = true;
+      runButton.textContent = "诊断中";
+      setLiveStatus("warning", "诊断中");
+
+      const targetUrl = document.querySelector("#target-url").value.trim();
+      const dockerService = document.querySelector("#docker-service").value.trim();
+      const body = { target_url: targetUrl };
+      if (dockerService) {
+        body.docker_service = dockerService;
+      }
+
+      try {
+        const response = await fetch("/api/v1/diagnosis/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const task = await parseApiResponse(response);
+        renderTask(task);
+        await loadHistory();
+      } catch (error) {
+        setLiveStatus("unhealthy", "请求失败");
+        setError(error.message);
+      } finally {
+        runButton.disabled = false;
+        runButton.textContent = "开始诊断";
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const response = await fetch("/api/v1/diagnosis/tasks?page=1&per_page=6");
+        const data = await parseApiResponse(response);
+        const items = data.items || [];
+        if (!items.length) {
+          historyBody.innerHTML = `<div class="empty">暂无历史记录</div>`;
+          return;
+        }
+
+        historyBody.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>目标</th>
+                <th>状态</th>
+                <th>摘要</th>
+                <th>时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map((item) => `
+                <tr>
+                  <td>#${item.id}</td>
+                  <td>${item.target_url}</td>
+                  <td>${statusLabels[item.overall_status] || item.overall_status}</td>
+                  <td>${item.summary || ""}</td>
+                  <td>${new Date(item.created_at).toLocaleString()}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      } catch (error) {
+        historyBody.innerHTML = `<div class="empty">${error.message}</div>`;
+      }
+    }
+
+    form.addEventListener("submit", runDiagnosis);
+    refreshHistoryButton.addEventListener("click", loadHistory);
+    resetButton.addEventListener("click", () => {
+      form.reset();
+      setError("");
+      setLiveStatus("", "等待诊断");
+      taskLabel.textContent = "未创建任务";
+      reportState.textContent = "暂无报告";
+      overallStatus.textContent = "Idle";
+      latency.textContent = "--";
+      port.textContent = "--";
+      reportEl.textContent = "等待诊断结果。";
+      renderChecks();
+    });
+
+    renderChecks();
+    loadHistory();
+  </script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+# NetPulse Agent 网络故障诊断 AI Agent 平台
+
+NetPulse Agent 是一个面向学习、实习面试和运维排障场景的网络故障诊断 AI Agent 项目。用户输入目标 URL 和可选 Docker 服务名，系统会执行 DNS、Ping、TCP、HTTP、Docker 容器状态、Docker 日志等检测，并生成中文诊断报告。
+
+项目基于 FastAPI 企业级脚手架开发，复用了 Client / Backoffice 双 API 架构、PostgreSQL、Redis、Celery、Docker Compose、统一响应格式和分层工程结构。
+
+## 核心能力
+
+- 诊断目标 URL 的 DNS 解析、Ping 连通性、TCP 端口可达性和 HTTP 状态。
+- 通过 Docker Engine API 读取宿主机容器状态、健康检查状态和最近日志。
+- 将每个工具结果统一封装为结构化 `ToolResult`。
+- 根据结构化结果生成中文 Agent 诊断报告。
+- 保存诊断历史到 PostgreSQL。
+- 提供 Swagger API 文档和可视化诊断控制台。
+
+## 访问入口
+
+开发环境默认端口为 `8001`。
+
+| 功能 | 地址 |
+| --- | --- |
+| NetPulse 诊断控制台 | `/client/netpulse` |
+| Client Swagger | `/client/docs` |
+| Backoffice Swagger | `/backoffice/docs` |
+| 健康检查 | `/api/v1/config/health` |
+| 创建诊断任务 | `POST /api/v1/diagnosis/tasks` |
+| 诊断历史 | `GET /api/v1/diagnosis/tasks` |
+
+在 Windows 浏览器中访问时，将地址中的主机替换为 Ubuntu VM IP，例如：
+
+```text
+http://192.168.x.x:8001/client/netpulse
+```
+
+## 快速启动
+
+在 Ubuntu VM 中进入共享目录：
+
+```bash
+cd /mnt/hgfs/agent/NetPulseAgent
+```
+
+准备 `.env`，其中 `DOCKER_GID` 应与宿主机 Docker socket 的组 ID 一致：
+
+```bash
+stat -c '%g' /var/run/docker.sock
+```
+
+示例：
+
+```env
+ENV=development
+PROJECT_NAME=netpulse
+API_PORT=8001
+
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+POSTGRES_DB=app
+
+REDIS_HOST=redis
+REDIS_PORT=6379
+REDIS_PASSWORD=redis
+
+DOCKER_GID=115
+SECRET_KEY=netpulse-dev-secret-key-change-in-production
+```
+
+启动服务：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+```
+
+执行数据库迁移：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml exec app alembic upgrade head
+```
+
+验证：
+
+```bash
+curl http://localhost:8001/api/v1/config/health
+```
+
+## 诊断请求示例
+
+```bash
+curl -X POST http://localhost:8001/api/v1/diagnosis/tasks \
+  -H "Content-Type: application/json" \
+  -d '{"target_url":"http://localhost:8001/api/v1/config/health","docker_service":"app"}'
+```
+
+返回结果中重点看：
+
+```text
+data.overall_status
+data.summary
+data.agent_report
+data.raw_results
+```
+
+## 项目架构
+
+```text
+app/api/client/v1/diagnosis.py
+  接收诊断请求，返回统一 API 响应
+
+app/services/client/diagnosis.py
+  编排诊断流程，调用工具，保存任务
+
+app/services/common/diagnostic_tools.py
+  DNS / Ping / TCP / HTTP / Docker 状态 / Docker 日志工具
+
+app/services/common/agent_report.py
+  将结构化检测结果生成中文诊断报告
+
+app/models/diagnosis.py
+  diagnosis_tasks 数据表模型
+
+app/static/netpulse.html
+  NetPulse 可视化诊断控制台
+```
+
+整体流程：
+
+```text
+用户输入目标
+  -> API 路由
+  -> Diagnosis Service
+  -> Diagnostic Tools
+  -> Agent Report Service
+  -> PostgreSQL
+  -> 前端控制台 / Swagger 展示
+```
+
+## 技术栈
+
+- FastAPI + Starlette + Uvicorn
+- PostgreSQL + SQLAlchemy Async ORM + Alembic
+- Redis + Celery + Celery Beat
+- Docker Compose
+- Python 标准库网络能力：`socket`、`urllib`、`subprocess`
+- Docker Engine API over `/var/run/docker.sock`
+- HTML + CSS + JavaScript 单页诊断控制台
+
+## 面试材料
+
+项目讲解和复盘材料位于：
+
+- [项目讲解材料](docs/interview/01-项目讲解材料.md)
+- [问题与复盘材料](docs/interview/02-问题与复盘材料.md)
+
+推荐面试讲解顺序：
+
+1. 打开 `/client/netpulse` 展示可视化诊断。
+2. 打开 `/client/docs` 展示 API。
+3. 讲 `diagnostic_tools.py` 中的工具封装。
+4. 讲 `diagnosis.py` 服务层如何用线程池避免阻塞。
+5. 讲 Docker socket、ping 缺失、chunked 响应和日志误报这些问题如何解决。
+
+## 演进路线
+
+### V1：单次诊断闭环
+
+已实现：
+
+- 手动创建诊断任务。
+- 六类诊断工具。
+- 中文报告生成。
+- 诊断历史保存。
+- Swagger 和前端控制台展示。
+
+### V2：定时巡检
+
+计划实现：
+
+- 巡检目标配置。
+- Celery Beat 定时执行诊断。
+- 异常趋势统计。
+- 报告导出。
+
+### V3：Agent 自主规划
+
+计划实现：
+
+- 用户用自然语言描述问题。
+- Agent 自主选择诊断工具。
+- 多轮分析和追问。
+- 接入真实大模型生成更自然的报告。
+
+## 简历表达
+
+```text
+NetPulse Agent 网络故障诊断 AI Agent 平台
+- 基于 FastAPI、PostgreSQL、Redis、Celery、Docker Compose 构建网络故障诊断平台，支持诊断任务创建、历史记录查询和中文报告展示。
+- 实现 DNS、Ping、TCP 端口、HTTP 健康检查、Docker 容器状态和日志诊断工具，将结果统一封装为结构化 ToolResult。
+- 通过 Docker Engine API 读取宿主机容器状态和日志，解决容器内缺少 Docker CLI 的问题，并处理 Docker socket 权限与 chunked 响应解析。
+- 使用线程池执行阻塞诊断任务，避免 FastAPI 异步事件循环被同步网络检测阻塞。
+- 设计 NetPulse 可视化诊断控制台，展示检测矩阵、Agent 中文报告和历史诊断记录，提升项目演示效果。
+```
