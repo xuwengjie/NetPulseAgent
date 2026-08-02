@@ -108,3 +108,23 @@ async def test_create_task_marks_failed_tool_as_unhealthy():
     assert response.overall_status == "unhealthy"
     assert response.summary == "诊断完成：异常"
     assert "TCP 端口 8001 不可达" in response.agent_report
+
+
+@pytest.mark.anyio
+async def test_create_task_from_monitor_persists_monitor_target_id():
+    db = FakeDbSession()
+    service = DiagnosisService(
+        tool_runner=FakeHealthyRunner(),
+        report_service=AgentReportService(),
+    )
+
+    response = await service.create_task_from_monitor(
+        db=db,
+        target_url="http://localhost:8001/api/v1/config/health",
+        docker_service="app",
+        monitor_target_id=7,
+    )
+
+    assert response.monitor_target_id == 7
+    assert db.added.monitor_target_id == 7
+    assert response.overall_status == "healthy"

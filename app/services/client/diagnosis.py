@@ -27,8 +27,34 @@ class DiagnosisService:
         db: AsyncSession,
         task_data: DiagnosisTaskCreate,
     ) -> DiagnosisTaskResponse:
-        target_url = str(task_data.target_url)
-        docker_service = task_data.docker_service
+        return await self._create_task_record(
+            db=db,
+            target_url=str(task_data.target_url),
+            docker_service=task_data.docker_service,
+            monitor_target_id=None,
+        )
+
+    async def create_task_from_monitor(
+        self,
+        db: AsyncSession,
+        target_url: str,
+        docker_service: str | None,
+        monitor_target_id: int,
+    ) -> DiagnosisTaskResponse:
+        return await self._create_task_record(
+            db=db,
+            target_url=target_url,
+            docker_service=docker_service,
+            monitor_target_id=monitor_target_id,
+        )
+
+    async def _create_task_record(
+        self,
+        db: AsyncSession,
+        target_url: str,
+        docker_service: str | None,
+        monitor_target_id: int | None,
+    ) -> DiagnosisTaskResponse:
         target, results = await run_in_threadpool(
             self.tool_runner.run_all,
             target_url,
@@ -45,6 +71,7 @@ class DiagnosisService:
             host=target.host,
             port=target.port,
             docker_service=docker_service,
+            monitor_target_id=monitor_target_id,
             status="success",
             overall_status=overall_status,
             summary=self._build_summary(overall_status),
