@@ -36,3 +36,12 @@ def test_netpulse_page_contains_monitor_target_section():
     assert "include_deleted=true" in content
     assert "exportDiagnosisReport" in content
     assert "/export" in content
+
+
+def test_netpulse_page_contains_agent_panel():
+    html_path = Path("app/static/netpulse.html")
+    content = html_path.read_text(encoding="utf-8")
+
+    assert "Agent 对话诊断" in content
+    assert "sendAgentMessage" in content
+    assert "/api/v1/agent/sessions" in content

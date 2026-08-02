@@ -37,7 +37,8 @@
     }
 
     button,
-    input {
+    input,
+    textarea {
       font: inherit;
     }
 
@@ -141,6 +142,12 @@
       align-items: start;
     }
 
+    .diagnosis-stack {
+      display: grid;
+      gap: 18px;
+      min-width: 0;
+    }
+
     .panel {
       background: rgba(255, 255, 255, .88);
       border: 1px solid var(--line);
@@ -182,18 +189,30 @@
       font-weight: 700;
     }
 
-    input {
+    input,
+    textarea {
       width: 100%;
-      height: 44px;
       border: 1px solid #cdd8d1;
       border-radius: 7px;
       background: #fbfcfa;
       color: var(--ink);
-      padding: 0 12px;
       outline: none;
     }
 
-    input:focus {
+    input {
+      height: 44px;
+      padding: 0 12px;
+    }
+
+    textarea {
+      min-height: 92px;
+      padding: 11px 12px;
+      line-height: 1.55;
+      resize: vertical;
+    }
+
+    input:focus,
+    textarea:focus {
       border-color: var(--cyan);
       box-shadow: 0 0 0 3px rgba(15, 159, 142, .16);
     }
@@ -247,6 +266,52 @@
       background: #fafbf9;
       font-size: 12px;
       font-weight: 800;
+    }
+
+    .agent-chat {
+      display: grid;
+      gap: 10px;
+      max-height: 260px;
+      overflow: auto;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(180deg, rgba(15, 159, 142, .08), transparent 42%),
+        #fbfcfa;
+    }
+
+    .agent-bubble {
+      max-width: 92%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.6;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .agent-bubble-assistant {
+      justify-self: start;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .agent-bubble-user {
+      justify-self: end;
+      background: var(--ink);
+      color: #ffffff;
+    }
+
+    .agent-input-row {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .agent-input-row .btn {
+      width: 100%;
     }
 
     .summary {
@@ -560,6 +625,10 @@
         grid-template-columns: 340px minmax(0, 1fr);
       }
 
+      .diagnosis-stack {
+        grid-row: span 2;
+      }
+
       .report-panel {
         grid-column: 1 / -1;
       }
@@ -579,6 +648,7 @@
       }
 
       .layout,
+      .diagnosis-stack,
       .summary,
       .checks {
         grid-template-columns: 1fr;
@@ -624,36 +694,56 @@
     </header>
 
     <section class="layout">
-      <section class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title">诊断输入</h2>
-        </div>
-        <div class="panel-body">
-          <form id="diagnosis-form">
-            <div class="field">
-              <label for="target-url">目标 URL</label>
-              <input id="target-url" name="target_url" value="http://localhost:8001/api/v1/config/health" autocomplete="off">
-            </div>
-            <div class="field">
-              <label for="docker-service">Docker 服务名</label>
-              <input id="docker-service" name="docker_service" value="app" autocomplete="off">
-            </div>
-            <div class="actions">
-              <button id="run-button" class="btn btn-primary" type="submit">开始诊断</button>
-              <button id="reset-button" class="btn btn-secondary" type="button">重置</button>
-            </div>
-          </form>
-          <div class="packet-rail" aria-hidden="true">
-            <div class="packet">DNS</div>
-            <div class="packet">ICMP</div>
-            <div class="packet">TCP</div>
-            <div class="packet">HTTP</div>
-            <div class="packet">Docker</div>
-            <div class="packet">Logs</div>
+      <div class="diagnosis-stack">
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">诊断输入</h2>
           </div>
-          <div id="error-box" class="error-box"></div>
-        </div>
-      </section>
+          <div class="panel-body">
+            <form id="diagnosis-form">
+              <div class="field">
+                <label for="target-url">目标 URL</label>
+                <input id="target-url" name="target_url" value="http://localhost:8001/api/v1/config/health" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="docker-service">Docker 服务名</label>
+                <input id="docker-service" name="docker_service" value="app" autocomplete="off">
+              </div>
+              <div class="actions">
+                <button id="run-button" class="btn btn-primary" type="submit">开始诊断</button>
+                <button id="reset-button" class="btn btn-secondary" type="button">重置</button>
+              </div>
+            </form>
+            <div class="packet-rail" aria-hidden="true">
+              <div class="packet">DNS</div>
+              <div class="packet">ICMP</div>
+              <div class="packet">TCP</div>
+              <div class="packet">HTTP</div>
+              <div class="packet">Docker</div>
+              <div class="packet">Logs</div>
+            </div>
+            <div id="error-box" class="error-box"></div>
+          </div>
+        </section>
+
+        <section class="panel agent-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Agent 对话诊断</h2>
+              <p class="subtitle">描述现象，Agent 会追问必要信息并选择安全诊断工具。</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div id="agentChat" class="agent-chat">
+              <div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>
+            </div>
+            <div class="agent-input-row">
+              <textarea id="agentMessageInput" rows="3" placeholder="例如：我的接口访问很慢，服务名 app"></textarea>
+              <button id="agent-send-button" class="btn btn-primary" type="button" onclick="sendAgentMessage()">发送</button>
+            </div>
+          </div>
+        </section>
+      </div>
 
       <section class="panel">
         <div class="panel-head">
@@ -782,7 +872,12 @@
     const trendHours = document.querySelector("#trendHours");
     const trendTop = document.querySelector("#trendTop");
     const showArchivedTargets = document.querySelector("#showArchivedTargets");
+    const agentApi = "/api/v1/agent/sessions";
+    const agentChat = document.querySelector("#agentChat");
+    const agentMessageInput = document.querySelector("#agentMessageInput");
+    const agentSendButton = document.querySelector("#agent-send-button");
     let currentTaskId = null;
+    let currentAgentSessionId = null;
 
     const checkLabels = {
       dns_lookup: "DNS",
@@ -890,6 +985,69 @@
         throw new Error(payload.message || `HTTP ${response.status}`);
       }
       return payload.data;
+    }
+
+    function appendAgentBubble(role, content) {
+      const bubble = document.createElement("div");
+      bubble.className = `agent-bubble agent-bubble-${role}`;
+      bubble.textContent = content;
+      agentChat.appendChild(bubble);
+      agentChat.scrollTop = agentChat.scrollHeight;
+    }
+
+    async function renderAgentReply(payload) {
+      const plan = payload.plan;
+      const detail = plan?.required_fields?.length
+        ? `\n\n还需要补充：${plan.required_fields.join("、")}`
+        : "";
+      appendAgentBubble("assistant", `${payload.assistant_message || "Agent 已响应"}${detail}`);
+
+      if (payload.target_url) {
+        document.querySelector("#target-url").value = payload.target_url;
+      }
+      if (payload.docker_service) {
+        document.querySelector("#docker-service").value = payload.docker_service;
+      }
+      if (payload.last_diagnosis_task_id) {
+        await loadTask(payload.last_diagnosis_task_id);
+        await loadHistory();
+      }
+    }
+
+    async function sendAgentMessage() {
+      const message = agentMessageInput.value.trim();
+      if (!message) {
+        return;
+      }
+
+      setError("");
+      appendAgentBubble("user", message);
+      agentMessageInput.value = "";
+      agentSendButton.disabled = true;
+      agentSendButton.textContent = "分析中";
+      setLiveStatus("warning", "Agent 分析中");
+
+      try {
+        const url = currentAgentSessionId
+          ? `${agentApi}/${currentAgentSessionId}/messages`
+          : agentApi;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message })
+        });
+        const payload = await parseApiResponse(response);
+        currentAgentSessionId = payload.id;
+        await renderAgentReply(payload);
+        setLiveStatus(payload.last_diagnosis_task_id ? "healthy" : "warning", payload.status || "Agent 已响应");
+      } catch (error) {
+        appendAgentBubble("assistant", `请求失败：${error.message}`);
+        setLiveStatus("unhealthy", "Agent 请求失败");
+        setError(error.message);
+      } finally {
+        agentSendButton.disabled = false;
+        agentSendButton.textContent = "发送";
+      }
     }
 
     async function runDiagnosis(event) {
@@ -1124,6 +1282,15 @@
       reportEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
+    async function loadTask(taskId) {
+      if (!taskId) {
+        return;
+      }
+      const response = await fetch(`/api/v1/diagnosis/tasks/${taskId}`);
+      const task = await parseApiResponse(response);
+      renderTask(task);
+    }
+
     async function toggleMonitorTarget(targetId, enabled) {
       const action = enabled ? "disable" : "enable";
       const response = await fetch(`${monitorApi}/${targetId}/${action}`, { method: "POST" });
@@ -1163,7 +1330,16 @@
       latency.textContent = "--";
       port.textContent = "--";
       reportEl.textContent = "等待诊断结果。";
+      currentAgentSessionId = null;
+      agentChat.innerHTML = `<div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>`;
+      agentMessageInput.value = "";
       renderChecks();
+    });
+
+    agentMessageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        sendAgentMessage();
+      }
     });
 
     renderChecks();
