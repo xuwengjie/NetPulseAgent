@@ -112,6 +112,14 @@ CLIENT_OPENAPI_TAGS = [
             "url": "https://fastapi.tiangolo.com/",
         },
     },
+    {
+        "name": "client-monitor",
+        "description": "客户端巡检目标接口",
+        "externalDocs": {
+            "description": "巡检目标说明",
+            "url": "https://fastapi.tiangolo.com/",
+        },
+    },
 ]
 
 
