@@ -48,18 +48,45 @@ class DiagnosisService:
             monitor_target_id=monitor_target_id,
         )
 
+    async def create_task_from_agent(
+        self,
+        db: AsyncSession,
+        target_url: str,
+        docker_service: str | None,
+        agent_session_id: int,
+        tools: list[str] | None,
+    ) -> DiagnosisTaskResponse:
+        return await self._create_task_record(
+            db=db,
+            target_url=target_url,
+            docker_service=docker_service,
+            monitor_target_id=None,
+            agent_session_id=agent_session_id,
+            tools=tools,
+        )
+
     async def _create_task_record(
         self,
         db: AsyncSession,
         target_url: str,
         docker_service: str | None,
         monitor_target_id: int | None,
+        agent_session_id: int | None = None,
+        tools: list[str] | None = None,
     ) -> DiagnosisTaskResponse:
-        target, results = await run_in_threadpool(
-            self.tool_runner.run_all,
-            target_url,
-            docker_service,
-        )
+        if tools is None:
+            target, results = await run_in_threadpool(
+                self.tool_runner.run_all,
+                target_url,
+                docker_service,
+            )
+        else:
+            target, results = await run_in_threadpool(
+                self.tool_runner.run_selected,
+                target_url,
+                docker_service,
+                tools,
+            )
         overall_status = determine_overall_status(results)
         agent_report = self.report_service.generate_report(
             target_url=target_url,
@@ -72,6 +99,7 @@ class DiagnosisService:
             port=target.port,
             docker_service=docker_service,
             monitor_target_id=monitor_target_id,
+            agent_session_id=agent_session_id,
             status="success",
             overall_status=overall_status,
             summary=self._build_summary(overall_status),

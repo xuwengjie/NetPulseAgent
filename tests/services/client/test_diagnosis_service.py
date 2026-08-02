@@ -62,6 +62,23 @@ class FakeFailedRunner:
         )
 
 
+class FakeSelectedRunner(FakeHealthyRunner):
+    def __init__(self):
+        self.selected_tools = None
+
+    def run_selected(self, target_url, docker_service=None, tools=None):
+        self.selected_tools = tools
+        return (
+            ParsedTarget(
+                scheme="http",
+                host="localhost",
+                port=8001,
+                path="/api/v1/config/health",
+            ),
+            [ToolResult(tool="http_check", status="success", summary="HTTP 正常")],
+        )
+
+
 @pytest.mark.anyio
 async def test_create_task_persists_successful_diagnosis():
     db = FakeDbSession()
@@ -128,3 +145,25 @@ async def test_create_task_from_monitor_persists_monitor_target_id():
     assert response.monitor_target_id == 7
     assert db.added.monitor_target_id == 7
     assert response.overall_status == "healthy"
+
+
+@pytest.mark.anyio
+async def test_create_task_from_agent_persists_agent_session_id_and_selected_tools():
+    db = FakeDbSession()
+    runner = FakeSelectedRunner()
+    service = DiagnosisService(
+        tool_runner=runner,
+        report_service=AgentReportService(),
+    )
+
+    response = await service.create_task_from_agent(
+        db=db,
+        target_url="http://localhost:8001/api/v1/config/health",
+        docker_service="app",
+        agent_session_id=9,
+        tools=["http_check"],
+    )
+
+    assert response.agent_session_id == 9
+    assert db.added.agent_session_id == 9
+    assert runner.selected_tools == ["http_check"]

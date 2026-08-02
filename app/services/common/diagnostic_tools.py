@@ -244,6 +244,40 @@ class DiagnosticToolRunner:
 
         return target, results
 
+    def run_selected(
+        self,
+        target_url: str,
+        docker_service: str | None = None,
+        tools: list[str] | None = None,
+    ) -> tuple[ParsedTarget, list[ToolResult]]:
+        if tools is None:
+            return self.run_all(target_url, docker_service)
+
+        target = parse_target_url(target_url)
+        safe_service_name = validate_docker_service_name(docker_service)
+        selected = []
+        for tool in tools:
+            if tool == "dns_lookup":
+                selected.append(self.dns_lookup(target.host))
+            elif tool == "ping_check":
+                selected.append(self.ping_host(target.host))
+            elif tool == "tcp_check":
+                selected.append(self.check_tcp_port(target.host, target.port))
+            elif tool == "http_check":
+                selected.append(self.check_http_endpoint(target_url))
+            elif tool == "docker_status":
+                if not safe_service_name:
+                    raise ValueError("执行 Docker 状态检查需要 Docker 服务名")
+                selected.append(self.inspect_docker_service(safe_service_name))
+            elif tool == "docker_logs":
+                if not safe_service_name:
+                    raise ValueError("执行 Docker 日志检查需要 Docker 服务名")
+                selected.append(self.read_docker_logs(safe_service_name))
+            else:
+                raise ValueError(f"不支持的诊断工具: {tool}")
+
+        return target, selected
+
     def dns_lookup(self, host: str) -> ToolResult:
         try:
             records = socket.getaddrinfo(host, None)
