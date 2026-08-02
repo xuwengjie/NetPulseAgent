@@ -60,6 +60,7 @@ class AgentOrchestratorService:
             {
                 "target_url": session.target_url,
                 "docker_service": session.docker_service,
+                "intent": session.intent,
             },
         )
         session.status = "collecting" if plan.required_fields else "running"

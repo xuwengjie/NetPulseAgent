@@ -847,10 +847,10 @@
               </div>
             </div>
             <div class="agent-prompts">
-              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="我的接口访问很慢，服务名 app">接口访问很慢</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="接口响应很慢，地址 http://app:8001/api/v1/config/health，服务名 app">接口访问很慢</button>
               <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="服务启动不了，帮我检查 Docker 服务 app">服务启动不了</button>
               <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="Windows 浏览器打不开，但 Ubuntu curl 正常">外部访问异常</button>
-              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="帮我诊断 http://app:8001/api/v1/config/health，服务名 app">本地健康检查</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="帮我诊断 http://app:8001/api/v1/config/health，服务名 app，看看日志有没有 ERROR">日志异常排查</button>
             </div>
             <div id="agentChat" class="agent-chat">
               <div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>

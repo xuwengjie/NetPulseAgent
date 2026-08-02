@@ -22,11 +22,9 @@ def test_planner_extracts_first_http_url_and_service():
     assert plan.required_fields == []
     assert plan.tools == [
         "dns_lookup",
-        "ping_check",
         "tcp_check",
         "http_check",
         "docker_status",
-        "docker_logs",
     ]
 
 
@@ -40,7 +38,6 @@ def test_planner_uses_slow_http_tool_order():
         "dns_lookup",
         "tcp_check",
         "http_check",
-        "docker_logs",
     ]
 
 
@@ -53,6 +50,16 @@ def test_planner_merges_previous_context_for_multi_turn():
     assert plan.target_url == "http://app:8001/api/v1/config/health"
     assert plan.docker_service == "app"
     assert plan.required_fields == []
+
+
+def test_planner_preserves_previous_intent_when_user_only_adds_url():
+    plan = AgentPlanner().plan(
+        "地址 http://app:8001/api/v1/config/health",
+        previous_context={"docker_service": "app", "intent": "docker_issue"},
+    )
+
+    assert plan.intent == "docker_issue"
+    assert plan.tools == ["tcp_check", "docker_status", "docker_logs"]
 
 
 def test_planner_rejects_non_http_url_as_missing_target():
@@ -75,10 +82,31 @@ def test_planner_drops_unsafe_service_name():
 
 def test_planner_external_access_issue_mentions_boundary_evidence():
     plan = AgentPlanner().plan(
-        "Windows 浏览器打不开，但是 Ubuntu 里 curl http://app:8001/api/v1/config/health 正常"
+        "Windows 浏览器打不开，但是 Ubuntu 里 curl http://app:8001/api/v1/config/health 正常，服务名 app"
     )
 
     assert plan.intent == "external_access_issue"
-    assert "tcp_check" in plan.tools
-    assert "http_check" in plan.tools
+    assert plan.tools == ["tcp_check", "http_check"]
     assert "端口" in plan.reason or "边界" in plan.reason or "HTTP" in plan.reason
+
+
+def test_planner_reads_logs_only_when_user_mentions_logs_or_errors():
+    plan = AgentPlanner().plan(
+        "帮我诊断 http://app:8001/api/v1/config/health，服务名 app，看看日志有没有 ERROR"
+    )
+
+    assert plan.tools == [
+        "dns_lookup",
+        "tcp_check",
+        "http_check",
+        "docker_status",
+        "docker_logs",
+    ]
+
+
+def test_planner_uses_ping_only_when_user_mentions_network_connectivity():
+    plan = AgentPlanner().plan(
+        "帮我诊断 http://app:8001/api/v1/config/health，服务名 app，怀疑网络不通，顺便 ping 一下"
+    )
+
+    assert "ping_check" in plan.tools

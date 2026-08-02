@@ -23,7 +23,8 @@ class AgentPlanner:
         docker_service = (
             self._extract_docker_service(message) or context.get("docker_service")
         )
-        intent = self._detect_intent(message, target_url)
+        detected_intent = self._detect_intent(message, target_url)
+        intent = self._merge_intent(detected_intent, context.get("intent"))
 
         if not target_url:
             return AgentPlan(
@@ -40,8 +41,8 @@ class AgentPlanner:
             target_url=target_url,
             docker_service=docker_service,
             required_fields=[],
-            tools=self._tools_for_intent(intent, bool(docker_service)),
-            reason=self._build_reason(intent, bool(docker_service)),
+            tools=self._tools_for_intent(intent, bool(docker_service), message),
+            reason=self._build_reason(intent, bool(docker_service), message),
         )
 
     @staticmethod
@@ -79,10 +80,25 @@ class AgentPlanner:
         return "unknown"
 
     @staticmethod
-    def _tools_for_intent(intent: str, has_docker_service: bool) -> list[str]:
+    def _merge_intent(detected_intent: str, previous_intent: str | None) -> str:
+        if (
+            detected_intent == "general_diagnosis"
+            and previous_intent
+            and previous_intent not in {"unknown", "general_diagnosis"}
+        ):
+            return previous_intent
+        return detected_intent
+
+    @classmethod
+    def _tools_for_intent(
+        cls,
+        intent: str,
+        has_docker_service: bool,
+        message: str,
+    ) -> list[str]:
         if intent == "slow_http_api":
             tools = ["dns_lookup", "tcp_check", "http_check"]
-            if has_docker_service:
+            if has_docker_service and cls._wants_logs(message):
                 tools.append("docker_logs")
             return tools
 
@@ -93,25 +109,47 @@ class AgentPlanner:
             return tools
 
         if intent == "external_access_issue":
-            tools = ["tcp_check", "http_check"]
-            if has_docker_service:
-                tools.append("docker_status")
-            return tools
+            return ["tcp_check", "http_check"]
 
-        tools = ["dns_lookup", "ping_check", "tcp_check", "http_check"]
+        tools = ["dns_lookup", "tcp_check", "http_check"]
         if has_docker_service:
-            tools.extend(["docker_status", "docker_logs"])
+            tools.append("docker_status")
+        if cls._wants_ping(message):
+            tools.insert(1, "ping_check")
+        if has_docker_service and cls._wants_logs(message):
+            tools.append("docker_logs")
         return tools
 
-    @staticmethod
-    def _build_reason(intent: str, has_docker_service: bool) -> str:
-        docker_text = "，并结合 Docker 信息" if has_docker_service else ""
+    @classmethod
+    def _build_reason(
+        cls,
+        intent: str,
+        has_docker_service: bool,
+        message: str,
+    ) -> str:
+        docker_text = "，并读取 Docker 状态" if has_docker_service else ""
+        log_text = "和日志" if has_docker_service and cls._wants_logs(message) else ""
+        ping_text = "，用户提到网络连通性，因此加入 Ping" if cls._wants_ping(message) else ""
         if intent == "slow_http_api":
-            return f"用户描述接口访问慢，需要检查 DNS、端口、HTTP 响应时间{docker_text}。"
+            return f"用户描述接口访问慢，优先检查 DNS、端口和 HTTP 响应时间{log_text}。"
         if intent == "docker_issue":
             return "用户描述容器或服务异常，需要检查端口连通性和 Docker 状态日志。"
         if intent == "external_access_issue":
-            return "用户描述 Windows 浏览器和 Ubuntu curl 表现不同，需要检查 HTTP、端口和网络边界证据。"
+            return "用户描述 Windows 浏览器和 Ubuntu curl 表现不同，优先检查端口、HTTP 和网络边界证据，暂不读取容器日志。"
         if intent == "service_down":
-            return f"用户描述服务不可用，需要检查解析、连通性、端口、HTTP 状态{docker_text}。"
-        return f"用户提供了目标地址，执行通用网络诊断{docker_text}。"
+            return f"用户描述服务不可用，需要检查解析、端口、HTTP 状态{docker_text}{log_text}{ping_text}。"
+        return f"用户提供了目标地址，先执行轻量网络诊断：DNS、端口、HTTP{docker_text}{log_text}{ping_text}。"
+
+    @staticmethod
+    def _wants_logs(message: str) -> bool:
+        return any(
+            word in message
+            for word in ["日志", "log", "logs", "ERROR", "error", "报错", "异常堆栈", "Traceback"]
+        )
+
+    @staticmethod
+    def _wants_ping(message: str) -> bool:
+        lowered = message.lower()
+        return "ping" in lowered or any(
+            word in message for word in ["网络不通", "连不通", "丢包", "主机不通", "连通性"]
+        )
