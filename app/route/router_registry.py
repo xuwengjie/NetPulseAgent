@@ -44,6 +44,11 @@ CLIENT_ROUTES = [
         prefix=f"{settings.API_V1_STR}/monitor-targets",
         tags=["client-monitor"],
     ),
+    RouteConfig(
+        module_path="app.api.client.v1.agent",
+        prefix=f"{settings.API_V1_STR}/agent",
+        tags=["client-agent"],
+    ),
 ]
 
 # 后台路由配置
