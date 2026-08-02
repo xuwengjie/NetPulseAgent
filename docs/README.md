@@ -22,7 +22,10 @@
 6. [V2 实施计划](superpowers/plans/2026-08-02-netpulse-agent-v2.md)
    - 记录 V2 从模型、服务、API、Celery 到前端的开发拆解。
 
-7. [Docker 部署文档](architecture/docker-deployment.md)
+7. [V2.1 异常趋势统计实施计划](superpowers/plans/2026-08-02-netpulse-agent-v2-trends.md)
+   - 记录最近 24 小时异常率、小时趋势、异常 Top 目标和目标历史的增强设计。
+
+8. [Docker 部署文档](architecture/docker-deployment.md)
    - 记录 Docker Compose、Redis、Celery、容器运行和排障相关说明。
 
 ## 当前项目状态
@@ -43,6 +46,7 @@ V2 已完成定时巡检闭环：
 - 手动触发巡检。
 - Celery Beat 每分钟扫描到期目标。
 - 最近状态、连续失败次数和异常统计。
+- 最近 24 小时异常率、小时分布、异常 Top 目标和单目标历史。
 - `/client/netpulse` 巡检目标管理区域。
 
 ## 常用入口
@@ -63,4 +67,5 @@ V2 已完成定时巡检闭环：
 - FastAPI 异步接口中为什么要把阻塞诊断放入线程池。
 - 为什么通过 Docker Engine API 读取宿主机容器状态，而不是在容器里安装 Docker CLI。
 - 如何处理 Docker socket 权限、chunked 响应和日志关键词误报。
+- 为什么 V2.1 复用 PostgreSQL 诊断历史做趋势统计，而不是过早引入 Prometheus 或时序数据库。
 - 如何从 V1 单次诊断演进到 V2 定时巡检、V3 Agent 自主规划。

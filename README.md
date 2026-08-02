@@ -11,6 +11,7 @@ NetPulse Agent 是一个面向学习、实习面试和运维排障场景的网�
 - 将每个工具结果统一封装为结构化 `ToolResult`。
 - 根据结构化结果生成中文 Agent 诊断报告。
 - 保存诊断历史到 PostgreSQL。
+- 支持巡检目标配置、定时巡检、24 小时异常趋势统计和单目标历史追踪。
 - 提供 Swagger API 文档和可视化诊断控制台。
 
 ## 访问入口
@@ -25,6 +26,8 @@ NetPulse Agent 是一个面向学习、实习面试和运维排障场景的网�
 | 健康检查 | `/api/v1/config/health` |
 | 创建诊断任务 | `POST /api/v1/diagnosis/tasks` |
 | 诊断历史 | `GET /api/v1/diagnosis/tasks` |
+| 巡检目标 | `GET /api/v1/monitor-targets` |
+| 异常趋势 | `GET /api/v1/monitor-targets/trends?hours=24` |
 
 在 Windows 浏览器中访问时，将地址中的主机替换为 Ubuntu VM IP，例如：
 
@@ -120,6 +123,9 @@ app/services/common/agent_report.py
 app/models/diagnosis.py
   diagnosis_tasks 数据表模型
 
+app/services/client/monitor.py
+  巡检目标管理、定时扫描、异常趋势统计和单目标历史查询
+
 app/static/netpulse.html
   NetPulse 可视化诊断控制台
 ```
@@ -181,6 +187,8 @@ app/static/netpulse.html
 - 手动触发巡检。
 - Celery Beat 每分钟扫描到期目标。
 - 巡检目标最近状态、连续失败次数和统计概览。
+- 最近 24 小时异常趋势、异常率、小时分布和异常 Top 目标。
+- 单个巡检目标最近诊断历史查询。
 - `/client/netpulse` 巡检目标管理区域。
 
 巡检目标如果由 Celery Worker 自动执行，目标地址建议使用 Docker Compose 服务名，例如：
@@ -208,5 +216,6 @@ NetPulse Agent 网络故障诊断 AI Agent 平台
 - 实现 DNS、Ping、TCP 端口、HTTP 健康检查、Docker 容器状态和日志诊断工具，将结果统一封装为结构化 ToolResult。
 - 通过 Docker Engine API 读取宿主机容器状态和日志，解决容器内缺少 Docker CLI 的问题，并处理 Docker socket 权限与 chunked 响应解析。
 - 使用线程池执行阻塞诊断任务，避免 FastAPI 异步事件循环被同步网络检测阻塞。
-- 设计 NetPulse 可视化诊断控制台，展示检测矩阵、Agent 中文报告和历史诊断记录，提升项目演示效果。
+- 基于 Celery Beat 实现定时巡检，复用诊断任务表统计最近 24 小时异常趋势、异常率和高风险目标。
+- 设计 NetPulse 可视化诊断控制台，展示检测矩阵、Agent 中文报告、巡检目标和异常趋势，提升项目演示效果。
 ```
