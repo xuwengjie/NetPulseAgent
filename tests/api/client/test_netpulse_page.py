@@ -34,3 +34,5 @@ def test_netpulse_page_contains_monitor_target_section():
     assert "恢复" in content
     assert "restoreMonitorTarget" in content
     assert "include_deleted=true" in content
+    assert "exportDiagnosisReport" in content
+    assert "/export" in content

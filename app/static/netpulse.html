@@ -682,7 +682,10 @@
       <section class="panel report-panel">
         <div class="panel-head">
           <h2 class="panel-title">Agent 报告</h2>
-          <span id="report-state" class="chip">暂无报告</span>
+          <div class="toolbar">
+            <span id="report-state" class="chip">暂无报告</span>
+            <button id="export-report-button" class="btn btn-secondary btn-compact" type="button" onclick="exportDiagnosisReport()" disabled>导出</button>
+          </div>
         </div>
         <div id="reportContext" class="report-context">
           <span>诊断任务：暂无</span>
@@ -763,6 +766,7 @@
     const checksEl = document.querySelector("#checks");
     const reportEl = document.querySelector("#report");
     const reportContext = document.querySelector("#reportContext");
+    const exportReportButton = document.querySelector("#export-report-button");
     const liveDot = document.querySelector("#live-dot");
     const liveLabel = document.querySelector("#live-label");
     const taskLabel = document.querySelector("#task-label");
@@ -778,6 +782,7 @@
     const trendHours = document.querySelector("#trendHours");
     const trendTop = document.querySelector("#trendTop");
     const showArchivedTargets = document.querySelector("#showArchivedTargets");
+    let currentTaskId = null;
 
     const checkLabels = {
       dns_lookup: "DNS",
@@ -854,6 +859,8 @@
 
     function renderTask(task) {
       const overall = task.overall_status || "unknown";
+      currentTaskId = task.id;
+      exportReportButton.disabled = !currentTaskId;
       setLiveStatus(overall, statusLabels[overall] || overall);
       taskLabel.textContent = formatTaskLabel(task.id);
       reportState.textContent = task.summary || "诊断完成";
@@ -868,6 +875,13 @@
       latency.textContent = httpResult?.data?.response_time_ms ? `${httpResult.data.response_time_ms}ms` : "--";
       reportEl.textContent = task.agent_report || "无报告内容。";
       renderChecks(task.raw_results || []);
+    }
+
+    function exportDiagnosisReport() {
+      if (!currentTaskId) {
+        return;
+      }
+      window.location.href = `/api/v1/diagnosis/tasks/${currentTaskId}/export`;
     }
 
     async function parseApiResponse(response) {
@@ -1136,6 +1150,8 @@
       form.reset();
       setError("");
       setLiveStatus("", "等待诊断");
+      currentTaskId = null;
+      exportReportButton.disabled = true;
       taskLabel.textContent = "未创建任务";
       reportState.textContent = "暂无报告";
       reportContext.innerHTML = `
