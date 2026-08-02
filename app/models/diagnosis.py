@@ -11,6 +11,7 @@ class DiagnosisTask(BaseModel):
     host = Column(String(255), nullable=False, index=True)
     port = Column(Integer, nullable=False)
     docker_service = Column(String(255), nullable=True, index=True)
+    monitor_target_id = Column(Integer, nullable=True, index=True)
     status = Column(String(50), nullable=False, default="pending", index=True)
     overall_status = Column(String(50), nullable=False, default="unknown", index=True)
     summary = Column(String(500), nullable=True)
