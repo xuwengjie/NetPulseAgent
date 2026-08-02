@@ -17,3 +17,5 @@ def test_netpulse_page_contains_monitor_target_section():
     assert "巡检目标" in content
     assert "/api/v1/monitor-targets" in content
     assert "runMonitorTarget" in content
+    assert "openMonitorReport" in content
+    assert "http://app:8001/api/v1/config/health" in content

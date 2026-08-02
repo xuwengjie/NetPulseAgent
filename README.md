@@ -183,6 +183,14 @@ app/static/netpulse.html
 - 巡检目标最近状态、连续失败次数和统计概览。
 - `/client/netpulse` 巡检目标管理区域。
 
+巡检目标如果由 Celery Worker 自动执行，目标地址建议使用 Docker Compose 服务名，例如：
+
+```text
+http://app:8001/api/v1/config/health
+```
+
+原因是 `localhost` 在不同容器内含义不同：在 app 容器中表示 app 自己，在 celery-worker 容器中表示 celery-worker 自己。使用 `app` 服务名可以保证手动巡检和自动巡检都访问同一个应用服务。
+
 ### V3：Agent 自主规划
 
 计划实现：

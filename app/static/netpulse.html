@@ -406,7 +406,7 @@
 
     .monitor-card {
       display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(0, 2.2fr) 110px 110px 230px;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 2.2fr) 110px 120px 300px;
       gap: 12px;
       align-items: center;
       min-height: 74px;
@@ -436,7 +436,7 @@
 
     .monitor-actions {
       display: grid;
-      grid-template-columns: repeat(3, 70px);
+      grid-template-columns: repeat(4, 70px);
       gap: 6px;
       justify-content: end;
     }
@@ -633,7 +633,7 @@
 
       <form class="monitor-form" onsubmit="createMonitorTarget(event)">
         <input id="monitorName" type="text" placeholder="目标名称" required>
-        <input id="monitorUrl" type="url" placeholder="http://localhost:8001/api/v1/config/health" required>
+        <input id="monitorUrl" type="url" placeholder="http://app:8001/api/v1/config/health" required>
         <input id="monitorService" type="text" placeholder="Docker 服务名，可选">
         <input id="monitorInterval" type="number" min="60" max="86400" value="300">
         <label class="toggle-line">
@@ -851,9 +851,10 @@
             </div>
             <p class="monitor-meta">${item.target_url}</p>
             <span class="badge ${status === "healthy" ? "success" : status === "warning" ? "warning" : "failed"}">${statusLabels[status] || status}</span>
-            <p class="monitor-meta">失败 ${item.failure_count || 0} 次<br>${checkedAt}</p>
+            <p class="monitor-meta">连续异常 ${item.failure_count || 0} 次<br>${checkedAt}</p>
             <div class="monitor-actions">
               <button class="btn btn-secondary btn-compact" type="button" onclick="runMonitorTarget(${item.id})">运行</button>
+              <button class="btn btn-secondary btn-compact" type="button" onclick="openMonitorReport(${item.last_diagnosis_task_id || 0})" ${item.last_diagnosis_task_id ? "" : "disabled"}>报告</button>
               <button class="btn btn-secondary btn-compact" type="button" onclick="toggleMonitorTarget(${item.id}, ${item.enabled})">${actionLabel}</button>
               <button class="btn btn-secondary btn-compact" type="button" onclick="deleteMonitorTarget(${item.id})">删除</button>
             </div>
@@ -904,6 +905,16 @@
       const task = await parseApiResponse(response);
       renderTask(task);
       await Promise.all([loadMonitorTargets(), loadHistory()]);
+    }
+
+    async function openMonitorReport(taskId) {
+      if (!taskId) {
+        return;
+      }
+      const response = await fetch(`/api/v1/diagnosis/tasks/${taskId}`);
+      const task = await parseApiResponse(response);
+      renderTask(task);
+      reportEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     async function toggleMonitorTarget(targetId, enabled) {
