@@ -358,6 +358,95 @@
       margin-top: 18px;
     }
 
+    .monitor-panel {
+      margin-top: 18px;
+    }
+
+    .monitor-form {
+      display: grid;
+      grid-template-columns: 1.1fr 2fr 1fr 150px auto auto;
+      gap: 10px;
+      align-items: center;
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .monitor-form input {
+      height: 40px;
+    }
+
+    .toggle-line {
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fbfcfa;
+      white-space: nowrap;
+    }
+
+    .toggle-line input {
+      width: 16px;
+      height: 16px;
+    }
+
+    .monitor-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 18px 18px 0;
+    }
+
+    .monitor-list {
+      padding: 18px;
+    }
+
+    .monitor-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 2.2fr) 110px 110px 230px;
+      gap: 12px;
+      align-items: center;
+      min-height: 74px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .monitor-card + .monitor-card {
+      margin-top: 10px;
+    }
+
+    .monitor-title {
+      margin: 0 0 4px;
+      font-weight: 900;
+      word-break: break-word;
+    }
+
+    .monitor-meta {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .monitor-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 70px);
+      gap: 6px;
+      justify-content: end;
+    }
+
+    .btn-compact {
+      height: 34px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -433,6 +522,17 @@
 
       .packet-rail {
         grid-template-columns: repeat(3, 1fr);
+      }
+
+      .monitor-form,
+      .monitor-stats,
+      .monitor-card {
+        grid-template-columns: 1fr;
+      }
+
+      .monitor-actions {
+        grid-template-columns: repeat(3, 1fr);
+        justify-content: stretch;
       }
 
       .report {
@@ -522,6 +622,31 @@
       </section>
     </section>
 
+    <section class="panel monitor-panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">巡检目标</h2>
+          <p class="subtitle">V2 定时巡检配置与最近状态</p>
+        </div>
+        <button class="btn btn-secondary" type="button" onclick="loadMonitorTargets()">刷新</button>
+      </div>
+
+      <form class="monitor-form" onsubmit="createMonitorTarget(event)">
+        <input id="monitorName" type="text" placeholder="目标名称" required>
+        <input id="monitorUrl" type="url" placeholder="http://localhost:8001/api/v1/config/health" required>
+        <input id="monitorService" type="text" placeholder="Docker 服务名，可选">
+        <input id="monitorInterval" type="number" min="60" max="86400" value="300">
+        <label class="toggle-line">
+          <input id="monitorEnabled" type="checkbox" checked>
+          <span>启用</span>
+        </label>
+        <button class="btn btn-primary" type="submit">创建</button>
+      </form>
+
+      <div id="monitorStats" class="monitor-stats"></div>
+      <div id="monitorList" class="monitor-list"></div>
+    </section>
+
     <section class="panel history">
       <div class="panel-head">
         <h2 class="panel-title">最近诊断</h2>
@@ -547,6 +672,9 @@
     const latency = document.querySelector("#latency");
     const port = document.querySelector("#port");
     const historyBody = document.querySelector("#history-body");
+    const monitorApi = "/api/v1/monitor-targets";
+    const monitorStats = document.querySelector("#monitorStats");
+    const monitorList = document.querySelector("#monitorList");
 
     const checkLabels = {
       dns_lookup: "DNS",
@@ -689,6 +817,108 @@
       }
     }
 
+    function renderMonitorStats(stats = {}) {
+      const byStatus = stats.by_status || {};
+      const cards = [
+        ["总目标", stats.total ?? 0],
+        ["启用中", stats.enabled ?? 0],
+        ["正常", byStatus.healthy ?? 0],
+        ["异常", (byStatus.warning ?? 0) + (byStatus.unhealthy ?? 0) + (byStatus.unknown ?? 0)]
+      ];
+      monitorStats.innerHTML = cards.map(([label, value]) => `
+        <div class="metric">
+          <span>${label}</span>
+          <strong>${value}</strong>
+        </div>
+      `).join("");
+    }
+
+    function renderMonitorTargets(items = []) {
+      if (!items.length) {
+        monitorList.innerHTML = `<div class="empty">暂无巡检目标</div>`;
+        return;
+      }
+
+      monitorList.innerHTML = items.map((item) => {
+        const status = item.last_status || "unknown";
+        const checkedAt = item.last_checked_at ? new Date(item.last_checked_at).toLocaleString() : "未巡检";
+        const actionLabel = item.enabled ? "停用" : "启用";
+        return `
+          <article class="monitor-card">
+            <div>
+              <p class="monitor-title">${item.name}</p>
+              <p class="monitor-meta">${item.docker_service || "无 Docker 服务"}</p>
+            </div>
+            <p class="monitor-meta">${item.target_url}</p>
+            <span class="badge ${status === "healthy" ? "success" : status === "warning" ? "warning" : "failed"}">${statusLabels[status] || status}</span>
+            <p class="monitor-meta">失败 ${item.failure_count || 0} 次<br>${checkedAt}</p>
+            <div class="monitor-actions">
+              <button class="btn btn-secondary btn-compact" type="button" onclick="runMonitorTarget(${item.id})">运行</button>
+              <button class="btn btn-secondary btn-compact" type="button" onclick="toggleMonitorTarget(${item.id}, ${item.enabled})">${actionLabel}</button>
+              <button class="btn btn-secondary btn-compact" type="button" onclick="deleteMonitorTarget(${item.id})">删除</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadMonitorTargets() {
+      try {
+        const [listResponse, statsResponse] = await Promise.all([
+          fetch(`${monitorApi}?page=1&per_page=20`),
+          fetch(`${monitorApi}/statistics`)
+        ]);
+        const listPayload = await parseApiResponse(listResponse);
+        const statsPayload = await parseApiResponse(statsResponse);
+        renderMonitorStats(statsPayload);
+        renderMonitorTargets(listPayload.items || []);
+      } catch (error) {
+        monitorStats.innerHTML = "";
+        monitorList.innerHTML = `<div class="empty">${error.message}</div>`;
+      }
+    }
+
+    async function createMonitorTarget(event) {
+      event.preventDefault();
+      const payload = {
+        name: document.querySelector("#monitorName").value.trim(),
+        target_url: document.querySelector("#monitorUrl").value.trim(),
+        docker_service: document.querySelector("#monitorService").value.trim() || null,
+        enabled: document.querySelector("#monitorEnabled").checked,
+        interval_seconds: Number(document.querySelector("#monitorInterval").value)
+      };
+      const response = await fetch(monitorApi, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      await parseApiResponse(response);
+      event.target.reset();
+      document.querySelector("#monitorInterval").value = 300;
+      document.querySelector("#monitorEnabled").checked = true;
+      await loadMonitorTargets();
+    }
+
+    async function runMonitorTarget(targetId) {
+      const response = await fetch(`${monitorApi}/${targetId}/run`, { method: "POST" });
+      const task = await parseApiResponse(response);
+      renderTask(task);
+      await Promise.all([loadMonitorTargets(), loadHistory()]);
+    }
+
+    async function toggleMonitorTarget(targetId, enabled) {
+      const action = enabled ? "disable" : "enable";
+      const response = await fetch(`${monitorApi}/${targetId}/${action}`, { method: "POST" });
+      await parseApiResponse(response);
+      await loadMonitorTargets();
+    }
+
+    async function deleteMonitorTarget(targetId) {
+      const response = await fetch(`${monitorApi}/${targetId}`, { method: "DELETE" });
+      await parseApiResponse(response);
+      await loadMonitorTargets();
+    }
+
     form.addEventListener("submit", runDiagnosis);
     refreshHistoryButton.addEventListener("click", loadHistory);
     resetButton.addEventListener("click", () => {
@@ -706,6 +936,7 @@
 
     renderChecks();
     loadHistory();
+    loadMonitorTargets();
   </script>
 </body>
 </html>

@@ -16,7 +16,13 @@
 4. [NetPulse Agent V1 实现计划](superpowers/plans/2026-07-29-netpulse-agent-v1.md)
    - 记录 V1 从工具层、模型层、服务层到 API 层的实施拆解。
 
-5. [Docker 部署文档](architecture/docker-deployment.md)
+5. [V2 定时巡检设计](superpowers/specs/2026-08-02-netpulse-agent-v2-design.md)
+   - 记录巡检目标、定时扫描、状态回写和统计概览的设计。
+
+6. [V2 实施计划](superpowers/plans/2026-08-02-netpulse-agent-v2.md)
+   - 记录 V2 从模型、服务、API、Celery 到前端的开发拆解。
+
+7. [Docker 部署文档](architecture/docker-deployment.md)
    - 记录 Docker Compose、Redis、Celery、容器运行和排障相关说明。
 
 ## 当前项目状态
@@ -30,6 +36,14 @@ V1 已完成核心闭环：
 - PostgreSQL 诊断历史保存。
 - Swagger API 文档。
 - `/client/netpulse` 可视化诊断控制台。
+
+V2 已完成定时巡检闭环：
+
+- 巡检目标配置。
+- 手动触发巡检。
+- Celery Beat 每分钟扫描到期目标。
+- 最近状态、连续失败次数和异常统计。
+- `/client/netpulse` 巡检目标管理区域。
 
 ## 常用入口
 

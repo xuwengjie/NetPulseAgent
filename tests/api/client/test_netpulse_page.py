@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from app.configs.docs_apps import create_client_app
 
 
@@ -6,3 +8,12 @@ def test_netpulse_console_route_is_registered():
     paths = {route.path for route in app.routes}
 
     assert "/netpulse" in paths
+
+
+def test_netpulse_page_contains_monitor_target_section():
+    html_path = Path("app/static/netpulse.html")
+    content = html_path.read_text(encoding="utf-8")
+
+    assert "巡检目标" in content
+    assert "/api/v1/monitor-targets" in content
+    assert "runMonitorTarget" in content

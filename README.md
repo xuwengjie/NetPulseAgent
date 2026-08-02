@@ -175,12 +175,13 @@ app/static/netpulse.html
 
 ### V2：定时巡检
 
-计划实现：
+已实现：
 
 - 巡检目标配置。
-- Celery Beat 定时执行诊断。
-- 异常趋势统计。
-- 报告导出。
+- 手动触发巡检。
+- Celery Beat 每分钟扫描到期目标。
+- 巡检目标最近状态、连续失败次数和统计概览。
+- `/client/netpulse` 巡检目标管理区域。
 
 ### V3：Agent 自主规划
 
