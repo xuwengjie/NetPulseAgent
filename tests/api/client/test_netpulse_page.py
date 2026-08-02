@@ -23,3 +23,10 @@ def test_netpulse_page_contains_monitor_target_section():
     assert "trendStats" in content
     assert "loadMonitorTrends" in content
     assert "/trends?hours=24" in content
+    assert "诊断任务ID" in content
+    assert "来源" in content
+    assert "巡检目标" in content
+    assert "目标 #" in content
+    assert "任务 #" in content
+    assert "reportContext" in content
+    assert "scrollToMonitorTarget" in content
