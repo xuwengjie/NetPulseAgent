@@ -91,13 +91,20 @@ class DiagnosisService:
         db: AsyncSession,
         task_id: int,
     ) -> Optional[DiagnosisTaskResponse]:
-        query = select(DiagnosisTask).where(DiagnosisTask.id == task_id)
-        result = await db.execute(query)
-        diagnosis_task = result.scalar_one_or_none()
+        diagnosis_task = await self.get_task_model(db, task_id)
         if not diagnosis_task:
             return None
 
         return DiagnosisTaskResponse.model_validate(diagnosis_task)
+
+    @staticmethod
+    async def get_task_model(
+        db: AsyncSession,
+        task_id: int,
+    ) -> Optional[DiagnosisTask]:
+        query = select(DiagnosisTask).where(DiagnosisTask.id == task_id)
+        result = await db.execute(query)
+        return result.scalar_one_or_none()
 
     @staticmethod
     async def get_tasks_query(

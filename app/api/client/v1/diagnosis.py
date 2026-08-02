@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db, transaction
@@ -7,6 +7,10 @@ from app.schemas.client.diagnosis import DiagnosisTaskCreate, DiagnosisTaskRespo
 from app.schemas.paginator import Paginator
 from app.schemas.response import ApiResponse
 from app.services.client.diagnosis import diagnosis_service
+from app.services.common.report_export import (
+    build_diagnosis_markdown,
+    build_export_filename,
+)
 
 router = APIRouter()
 
@@ -26,6 +30,28 @@ async def create_diagnosis_task(
             status_code=status.HTTP_400_BAD_REQUEST,
             message=str(exc),
         )
+
+
+@router.get("/tasks/{task_id}/export")
+async def export_diagnosis_task(
+    task_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """导出诊断任务 Markdown 报告"""
+    diagnosis_task = await diagnosis_service.get_task_model(db, task_id)
+    if not diagnosis_task:
+        raise APIException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            message="Diagnosis task not found",
+        )
+
+    filename = build_export_filename(task_id)
+    markdown = build_diagnosis_markdown(diagnosis_task)
+    return Response(
+        content=markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
 
 
 @router.get("/tasks/{task_id}", response_model=DiagnosisTaskResponse)

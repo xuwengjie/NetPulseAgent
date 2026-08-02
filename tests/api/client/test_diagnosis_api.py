@@ -7,3 +7,4 @@ def test_client_diagnosis_routes_are_registered():
 
     assert "/api/v1/diagnosis/tasks" in paths
     assert "/api/v1/diagnosis/tasks/{task_id}" in paths
+    assert "/api/v1/diagnosis/tasks/{task_id}/export" in paths
