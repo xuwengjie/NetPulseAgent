@@ -5,10 +5,10 @@
 ## 推荐阅读顺序
 
 1. [项目讲解材料](interview/01-项目讲解材料.md)
-   - 面向零基础读者和面试官，讲清楚项目设计思路、实现步骤和项目架构。
+   - 面向零基础读者和面试官，教学式讲清楚项目背景、设计思路、实现步骤、项目架构、V1 到 V2 演进和面试高频问答。
 
 2. [问题与复盘材料](interview/02-问题与复盘材料.md)
-   - 整理开发过程中的问题、根因、解决方案和技术取舍，适合面试追问。
+   - 整理开发过程中的问题、根因、解决方案和技术取舍，重点说明为什么选择当前方案、为什么不选择其他方案。
 
 3. [NetPulse Agent 设计文档](superpowers/specs/2026-07-29-netpulse-agent-design.md)
    - 记录 V1/V2/V3 的整体演进路线和模块设计。
@@ -52,6 +52,8 @@ V2 已完成定时巡检闭环：
 - 手动诊断和巡检任务支持 Markdown 报告导出。
 - `/client/netpulse` 巡检目标管理区域。
 
+这两份面试材料建议作为 GitHub 项目介绍的重点入口：先用讲解材料建立项目全貌，再用复盘材料回答面试官关于排障、取舍和工程能力的追问。
+
 ## 常用入口
 
 | 功能 | 地址 |
@@ -62,6 +64,9 @@ V2 已完成定时巡检闭环：
 | 健康检查 | `/api/v1/config/health` |
 | 创建诊断任务 | `POST /api/v1/diagnosis/tasks` |
 | 查询诊断历史 | `GET /api/v1/diagnosis/tasks` |
+| 巡检目标 | `GET /api/v1/monitor-targets` |
+| 异常趋势 | `GET /api/v1/monitor-targets/trends?hours=24` |
+| 报告导出 | `GET /api/v1/diagnosis/tasks/{task_id}/export` |
 
 ## 面试讲解重点
 

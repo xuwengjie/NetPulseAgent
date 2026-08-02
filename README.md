@@ -159,10 +159,12 @@ app/static/netpulse.html
 
 ## 面试材料
 
-项目讲解和复盘材料位于：
+项目讲解和复盘材料已经整理成两份独立文档：
 
 - [项目讲解材料](docs/interview/01-项目讲解材料.md)
+  - 面向零基础读者，以面试讲解视角说明项目背景、设计思路、实现步骤、架构分层、V1 到 V2 演进和简历表达。
 - [问题与复盘材料](docs/interview/02-问题与复盘材料.md)
+  - 整理开发过程中的真实问题、根因、解决方案、技术取舍，以及“为什么选这个方案、不选其他方案”的回答模板。
 
 推荐面试讲解顺序：
 
@@ -170,7 +172,8 @@ app/static/netpulse.html
 2. 打开 `/client/docs` 展示 API。
 3. 讲 `diagnostic_tools.py` 中的工具封装。
 4. 讲 `diagnosis.py` 服务层如何用线程池避免阻塞。
-5. 讲 Docker socket、ping 缺失、chunked 响应和日志误报这些问题如何解决。
+5. 讲 V2 定时巡检、异常趋势、目标归档恢复和 Markdown 报告导出。
+6. 讲 Docker socket、ping 缺失、chunked 响应、日志误报和 `localhost` 容器网络差异这些问题如何解决。
 
 ## 演进路线
 
