@@ -71,6 +71,7 @@ class MonitorTargetResponse(BaseResponseSchema):
     last_diagnosis_task_id: Optional[int] = None
     last_status: str
     failure_count: int
+    deleted_at: Optional[datetime] = None
 
 
 class MonitorTargetStatisticsResponse(BaseSchema):

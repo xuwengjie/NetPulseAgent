@@ -16,3 +16,4 @@ class MonitorTarget(BaseModel):
     last_diagnosis_task_id = Column(Integer, nullable=True, index=True)
     last_status = Column(String(50), nullable=False, default="unknown", index=True)
     failure_count = Column(Integer, nullable=False, default=0)
+    deleted_at = Column(TIMESTAMP(timezone=True), nullable=True, index=True)

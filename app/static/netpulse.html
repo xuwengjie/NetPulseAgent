@@ -479,6 +479,11 @@
       margin-top: 10px;
     }
 
+    .monitor-card.archived {
+      background: #f6f7f5;
+      opacity: .82;
+    }
+
     .monitor-title {
       margin: 0 0 4px;
       font-weight: 900;
@@ -694,7 +699,13 @@
           <h2 class="panel-title">巡检目标</h2>
           <p class="subtitle">V2 定时巡检配置与最近状态</p>
         </div>
-        <button class="btn btn-secondary" type="button" onclick="loadMonitorTargets()">刷新</button>
+        <div class="toolbar">
+          <label class="toggle-line">
+            <input id="showArchivedTargets" type="checkbox">
+            <span>显示已归档目标</span>
+          </label>
+          <button class="btn btn-secondary" type="button" onclick="loadMonitorTargets()">刷新</button>
+        </div>
       </div>
 
       <form class="monitor-form" onsubmit="createMonitorTarget(event)">
@@ -766,6 +777,7 @@
     const trendStats = document.querySelector("#trendStats");
     const trendHours = document.querySelector("#trendHours");
     const trendTop = document.querySelector("#trendTop");
+    const showArchivedTargets = document.querySelector("#showArchivedTargets");
 
     const checkLabels = {
       dns_lookup: "DNS",
@@ -801,6 +813,11 @@
 
     function formatTargetLabel(targetId) {
       return targetId ? `目标 #${targetId}` : "无关联目标";
+    }
+
+    function formatTargetName(item) {
+      const label = formatTargetLabel(item.id);
+      return item.name === label ? label : `${label} · ${item.name}`;
     }
 
     function getTaskSource(task) {
@@ -962,22 +979,25 @@
 
       monitorList.innerHTML = items.map((item) => {
         const status = item.last_status || "unknown";
+        const archived = Boolean(item.deleted_at);
         const checkedAt = item.last_checked_at ? new Date(item.last_checked_at).toLocaleString() : "未巡检";
         const actionLabel = item.enabled ? "停用" : "启用";
         return `
-          <article id="monitor-target-${item.id}" class="monitor-card">
+          <article id="monitor-target-${item.id}" class="monitor-card ${archived ? "archived" : ""}">
             <div>
-              <p class="monitor-title">${formatTargetLabel(item.id)} · ${item.name}</p>
-              <p class="monitor-meta">Docker 服务：${item.docker_service || "无"}</p>
+              <p class="monitor-title">${formatTargetName(item)}</p>
+              <p class="monitor-meta">Docker 服务：${item.docker_service || "无"}${archived ? "<br>状态：已归档" : ""}</p>
             </div>
             <p class="monitor-meta">${item.target_url}</p>
-            <span class="badge ${status === "healthy" ? "success" : status === "warning" ? "warning" : "failed"}">${statusLabels[status] || status}</span>
+            <span class="badge ${archived ? "idle" : status === "healthy" ? "success" : status === "warning" ? "warning" : "failed"}">${archived ? "已归档" : statusLabels[status] || status}</span>
             <p class="monitor-meta">连续异常 ${item.failure_count || 0} 次<br>最近任务：${formatTaskLabel(item.last_diagnosis_task_id)}<br>${checkedAt}</p>
             <div class="monitor-actions">
-              <button class="btn btn-secondary btn-compact" type="button" onclick="runMonitorTarget(${item.id})">运行</button>
+              <button class="btn btn-secondary btn-compact" type="button" onclick="runMonitorTarget(${item.id})" ${archived ? "disabled" : ""}>运行</button>
               <button class="btn btn-secondary btn-compact" type="button" onclick="openMonitorReport(${item.last_diagnosis_task_id || 0})" ${item.last_diagnosis_task_id ? "" : "disabled"}>报告</button>
-              <button class="btn btn-secondary btn-compact" type="button" onclick="toggleMonitorTarget(${item.id}, ${item.enabled})">${actionLabel}</button>
-              <button class="btn btn-secondary btn-compact" type="button" onclick="deleteMonitorTarget(${item.id})">删除</button>
+              ${archived
+                ? `<button class="btn btn-secondary btn-compact" type="button" onclick="restoreMonitorTarget(${item.id})">恢复</button>`
+                : `<button class="btn btn-secondary btn-compact" type="button" onclick="toggleMonitorTarget(${item.id}, ${item.enabled})">${actionLabel}</button>`}
+              <button class="btn btn-secondary btn-compact" type="button" onclick="deleteMonitorTarget(${item.id})" ${archived ? "disabled" : ""}>归档</button>
             </div>
           </article>
         `;
@@ -991,7 +1011,7 @@
         ["24h 巡检", trends.total ?? 0],
         ["异常次数", trends.abnormal ?? 0],
         ["异常率", `${trends.abnormal_rate ?? 0}%`],
-        ["最异常目标", topTarget ? `${formatTargetLabel(topTarget.id)} · ${topTarget.name}` : "暂无"]
+        ["最异常目标", topTarget ? formatTargetName(topTarget) : "暂无"]
       ];
       trendStats.innerHTML = cards.map(([label, value]) => `
         <div class="metric">
@@ -1003,7 +1023,7 @@
       const recentHours = (trends.by_hour || []).slice(-12);
       const maxTotal = Math.max(...recentHours.map((item) => item.total || 0), 1);
       trendHours.innerHTML = recentHours.length ? recentHours.map((item) => {
-        const width = Math.max(4, Math.round(((item.abnormal || 0) / maxTotal) * 100));
+        const width = item.total ? Math.max(4, Math.round(((item.abnormal || 0) / maxTotal) * 100)) : 0;
         return `
           <div class="trend-row">
             <span>${item.hour}</span>
@@ -1015,7 +1035,7 @@
 
       trendTop.innerHTML = topTargets.length ? topTargets.map((item) => `
         <div class="trend-target">
-          <strong>${formatTargetLabel(item.id)} · ${item.name}</strong>
+          <strong>${formatTargetName(item)}</strong>
           <span>${item.abnormal_count} 次</span>
           <span>${statusLabels[item.last_status] || item.last_status}</span>
           <button class="btn btn-secondary btn-compact" type="button" onclick="scrollToMonitorTarget(${item.id})">定位</button>
@@ -1031,8 +1051,9 @@
 
     async function loadMonitorTargets() {
       try {
+        const includeDeleted = showArchivedTargets.checked ? "&include_deleted=true" : "";
         const [listResponse, statsResponse, trendsResponse] = await Promise.all([
-          fetch(`${monitorApi}?page=1&per_page=20`),
+          fetch(`${monitorApi}?page=1&per_page=20${includeDeleted}`),
           fetch(`${monitorApi}/statistics`),
           fetch(`${monitorApi}/trends?hours=24`)
         ]);
@@ -1102,8 +1123,15 @@
       await loadMonitorTargets();
     }
 
+    async function restoreMonitorTarget(targetId) {
+      const response = await fetch(`${monitorApi}/${targetId}/restore`, { method: "POST" });
+      await parseApiResponse(response);
+      await loadMonitorTargets();
+    }
+
     form.addEventListener("submit", runDiagnosis);
     refreshHistoryButton.addEventListener("click", loadHistory);
+    showArchivedTargets.addEventListener("change", loadMonitorTargets);
     resetButton.addEventListener("click", () => {
       form.reset();
       setError("");

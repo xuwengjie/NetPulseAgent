@@ -40,10 +40,15 @@ async def get_monitor_statistics(db: AsyncSession = Depends(get_db)):
 @router.get("/trends", response_model=MonitorTrendResponse)
 async def get_monitor_trends(
     hours: int = Query(24, ge=1, le=168),
+    include_deleted: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     """获取巡检异常趋势统计"""
-    result = await monitor_target_service.get_trends(db, hours=hours)
+    result = await monitor_target_service.get_trends(
+        db,
+        hours=hours,
+        include_deleted=include_deleted,
+    )
     return ApiResponse.success(data=result)
 
 
@@ -54,6 +59,7 @@ async def list_monitor_targets(
     enabled: bool | None = None,
     last_status: str | None = None,
     name: str | None = None,
+    include_deleted: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     """查询巡检目标列表"""
@@ -61,6 +67,7 @@ async def list_monitor_targets(
         enabled=enabled,
         last_status=last_status,
         name=name,
+        include_deleted=include_deleted,
     )
     paginator = Paginator(query, db)
     result = await paginator.paginate(page, per_page)
@@ -140,7 +147,23 @@ async def delete_monitor_target(
                 status_code=status.HTTP_404_NOT_FOUND,
                 message="Monitor target not found",
             )
-        return ApiResponse.success(data={"deleted": True})
+        return ApiResponse.success(data={"deleted": True, "archived": True})
+
+
+@router.post("/{target_id}/restore", response_model=MonitorTargetResponse)
+async def restore_monitor_target(
+    target_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """恢复已归档巡检目标"""
+    async with transaction(db):
+        result = await monitor_target_service.restore_target(db, target_id)
+        if not result:
+            raise APIException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                message="Monitor target not found",
+            )
+        return ApiResponse.success(data=result)
 
 
 @router.post("/{target_id}/run")

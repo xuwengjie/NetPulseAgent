@@ -57,6 +57,7 @@ def test_monitor_response_validates_from_model_like_object():
             "last_diagnosis_task_id": None,
             "last_status": "unknown",
             "failure_count": 0,
+            "deleted_at": None,
             "created_at": now,
             "updated_at": now,
         },
@@ -66,3 +67,4 @@ def test_monitor_response_validates_from_model_like_object():
 
     assert response.id == 1
     assert response.last_status == "unknown"
+    assert response.deleted_at is None

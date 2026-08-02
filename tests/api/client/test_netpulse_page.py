@@ -30,3 +30,7 @@ def test_netpulse_page_contains_monitor_target_section():
     assert "任务 #" in content
     assert "reportContext" in content
     assert "scrollToMonitorTarget" in content
+    assert "显示已归档目标" in content
+    assert "恢复" in content
+    assert "restoreMonitorTarget" in content
+    assert "include_deleted=true" in content

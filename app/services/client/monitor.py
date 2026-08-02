@@ -24,6 +24,8 @@ def is_abnormal_status(status: str | None) -> bool:
 
 
 def is_target_due(target: MonitorTarget, now: datetime) -> bool:
+    if getattr(target, "deleted_at", None) is not None:
+        return False
     if not target.enabled:
         return False
     if target.last_checked_at is None:
@@ -66,10 +68,16 @@ def build_monitor_trend_summary(
     now: datetime,
     hours: int,
     top_limit: int = 5,
+    include_deleted: bool = False,
 ) -> dict:
     current_time = _to_utc(now)
     window_start = current_time - timedelta(hours=hours)
-    target_by_id = {target.id: target for target in targets}
+    visible_targets = [
+        target
+        for target in targets
+        if include_deleted or getattr(target, "deleted_at", None) is None
+    ]
+    target_by_id = {target.id: target for target in visible_targets}
     buckets = _empty_hour_buckets(window_start, current_time)
     counts = {
         "healthy": 0,
@@ -83,6 +91,8 @@ def build_monitor_trend_summary(
     for task in tasks:
         monitor_target_id = getattr(task, "monitor_target_id", None)
         if monitor_target_id is None:
+            continue
+        if monitor_target_id not in target_by_id:
             continue
 
         created_at = _to_utc(getattr(task, "created_at"))
@@ -168,10 +178,12 @@ class MonitorTargetService:
         self,
         db: AsyncSession,
         target_id: int,
+        include_deleted: bool = False,
     ) -> MonitorTarget | None:
-        result = await db.execute(
-            select(MonitorTarget).where(MonitorTarget.id == target_id)
-        )
+        query = select(MonitorTarget).where(MonitorTarget.id == target_id)
+        if not include_deleted:
+            query = query.where(MonitorTarget.deleted_at.is_(None))
+        result = await db.execute(query)
         return result.scalar_one_or_none()
 
     async def get_target(
@@ -189,8 +201,11 @@ class MonitorTargetService:
         enabled: bool | None = None,
         last_status: str | None = None,
         name: str | None = None,
+        include_deleted: bool = False,
     ):
         query = select(MonitorTarget)
+        if not include_deleted:
+            query = query.where(MonitorTarget.deleted_at.is_(None))
         if enabled is not None:
             query = query.where(MonitorTarget.enabled == enabled)
         if last_status:
@@ -228,9 +243,28 @@ class MonitorTargetService:
         target = await self.get_target_model(db, target_id)
         if not target:
             return False
-        await db.delete(target)
+        target.enabled = False
+        target.deleted_at = utc_now()
         await db.flush()
         return True
+
+    async def restore_target(
+        self,
+        db: AsyncSession,
+        target_id: int,
+    ) -> MonitorTargetResponse | None:
+        target = await self.get_target_model(
+            db,
+            target_id,
+            include_deleted=True,
+        )
+        if not target:
+            return None
+        target.enabled = True
+        target.deleted_at = None
+        await db.flush()
+        await db.refresh(target)
+        return MonitorTargetResponse.model_validate(target)
 
     async def set_enabled(
         self,
@@ -271,6 +305,7 @@ class MonitorTargetService:
         return (
             select(MonitorTarget)
             .where(MonitorTarget.enabled.is_(True))
+            .where(MonitorTarget.deleted_at.is_(None))
             .order_by(MonitorTarget.last_checked_at.asc().nullsfirst())
         )
 
@@ -281,7 +316,9 @@ class MonitorTargetService:
     ) -> dict:
         current_time = now or utc_now()
         result = await db.execute(
-            select(MonitorTarget).where(MonitorTarget.enabled.is_(True))
+            select(MonitorTarget)
+            .where(MonitorTarget.enabled.is_(True))
+            .where(MonitorTarget.deleted_at.is_(None))
         )
         targets = result.scalars().all()
         checked = 0
@@ -301,7 +338,9 @@ class MonitorTargetService:
         return {"checked": checked, "skipped": skipped, "failed": failed}
 
     async def get_statistics(self, db: AsyncSession) -> dict:
-        result = await db.execute(select(MonitorTarget))
+        result = await db.execute(
+            select(MonitorTarget).where(MonitorTarget.deleted_at.is_(None))
+        )
         targets = result.scalars().all()
         by_status = {"healthy": 0, "warning": 0, "unhealthy": 0, "unknown": 0}
         enabled = 0
@@ -332,10 +371,18 @@ class MonitorTargetService:
             ],
         }
 
-    async def get_trends(self, db: AsyncSession, hours: int = 24) -> dict:
+    async def get_trends(
+        self,
+        db: AsyncSession,
+        hours: int = 24,
+        include_deleted: bool = False,
+    ) -> dict:
         current_time = utc_now()
         window_start = current_time - timedelta(hours=hours)
-        targets_result = await db.execute(select(MonitorTarget))
+        targets_query = select(MonitorTarget)
+        if not include_deleted:
+            targets_query = targets_query.where(MonitorTarget.deleted_at.is_(None))
+        targets_result = await db.execute(targets_query)
         tasks_result = await db.execute(
             select(DiagnosisTask)
             .where(DiagnosisTask.monitor_target_id.isnot(None))
@@ -348,6 +395,7 @@ class MonitorTargetService:
             tasks=tasks_result.scalars().all(),
             now=current_time,
             hours=hours,
+            include_deleted=include_deleted,
         )
 
     async def get_target_history(
@@ -356,7 +404,11 @@ class MonitorTargetService:
         target_id: int,
         limit: int = 20,
     ) -> dict | None:
-        target = await self.get_target_model(db, target_id)
+        target = await self.get_target_model(
+            db,
+            target_id,
+            include_deleted=True,
+        )
         if not target:
             return None
 

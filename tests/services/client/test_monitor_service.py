@@ -24,6 +24,7 @@ def make_target(**overrides):
         "last_diagnosis_task_id": None,
         "last_status": "unknown",
         "failure_count": 0,
+        "deleted_at": None,
         "created_at": now,
         "updated_at": now,
     }
@@ -108,6 +109,27 @@ def test_build_monitor_trend_summary_groups_tasks_by_window_and_target():
     assert result["top_unhealthy_targets"][0]["failure_count"] == 2
     assert result["by_hour"][-2]["total"] == 2
     assert result["by_hour"][-2]["abnormal"] == 1
+
+
+def test_build_monitor_trend_summary_excludes_archived_targets_by_default():
+    now = datetime(2026, 8, 2, 14, 30, tzinfo=timezone.utc)
+    active = make_target(id=1, name="当前目标", deleted_at=None)
+    archived = make_target(id=2, name="已归档目标", deleted_at=now - timedelta(hours=1))
+    tasks = [
+        make_task(id=1, monitor_target_id=1, overall_status="unhealthy", created_at=now - timedelta(minutes=10)),
+        make_task(id=2, monitor_target_id=2, overall_status="unhealthy", created_at=now - timedelta(minutes=5)),
+    ]
+
+    result = build_monitor_trend_summary(
+        targets=[active, archived],
+        tasks=tasks,
+        now=now,
+        hours=24,
+    )
+
+    assert result["total"] == 1
+    assert result["abnormal"] == 1
+    assert [item["id"] for item in result["top_unhealthy_targets"]] == [1]
 
 
 class FakeScalarResult:
@@ -253,3 +275,31 @@ async def test_get_statistics_groups_targets_by_status():
     assert result["disabled"] == 1
     assert result["by_status"]["healthy"] == 1
     assert result["by_status"]["unhealthy"] == 1
+
+
+@pytest.mark.anyio
+async def test_delete_target_archives_instead_of_removing():
+    target = make_target(id=1, enabled=True, deleted_at=None)
+    db = FakeMonitorDbSession(targets=[target])
+    service = MonitorTargetService()
+
+    deleted = await service.delete_target(db, 1)
+
+    assert deleted is True
+    assert db.deleted is None
+    assert target in db.targets
+    assert target.enabled is False
+    assert target.deleted_at is not None
+
+
+@pytest.mark.anyio
+async def test_restore_target_reactivates_archived_target():
+    target = make_target(id=1, enabled=False, deleted_at=datetime.now(timezone.utc))
+    db = FakeMonitorDbSession(targets=[target])
+    service = MonitorTargetService()
+
+    response = await service.restore_target(db, 1)
+
+    assert response.id == 1
+    assert target.enabled is True
+    assert target.deleted_at is None
