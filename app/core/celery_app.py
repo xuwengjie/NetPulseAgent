@@ -8,21 +8,20 @@ celery_app = Celery(
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
     include=[
-        'app.schedule.celery_job',  # 主任务注册模块
-        'app.schedule.jobs.demo'    # 在此添加具体的任务模块
+        "app.schedule.celery_job",  # 主任务注册模块
+        "app.schedule.jobs.demo",
+        "app.schedule.jobs.monitor",
     ]
 )
 
 # 配置 Celery Beat（定时任务调度）
-# 默认不启用任何定时任务。如需注册周期性任务，在此添加配置项。示例（每分钟执行一次 demo 任务）：
-# celery_app.conf.beat_schedule = {
-#     'demo-every-minute': {
-#         'task': 'app.schedule.jobs.demo.execute',
-#         'schedule': 60.0,  # 每分钟执行一次
-#         'options': {'queue': 'scheduled_tasks'}
-#     },
-# }
-celery_app.conf.beat_schedule = {}
+celery_app.conf.beat_schedule = {
+    "netpulse-monitor-scan-every-minute": {
+        "task": "app.schedule.jobs.monitor.execute_due_monitor_targets",
+        "schedule": 60.0,
+        "options": {"queue": "scheduled_tasks"},
+    },
+}
 
 celery_app.conf.timezone = 'UTC'
 celery_app.conf.task_queues = {
