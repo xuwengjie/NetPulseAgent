@@ -19,3 +19,7 @@ def test_netpulse_page_contains_monitor_target_section():
     assert "runMonitorTarget" in content
     assert "openMonitorReport" in content
     assert "http://app:8001/api/v1/config/health" in content
+    assert "异常趋势" in content
+    assert "trendStats" in content
+    assert "loadMonitorTrends" in content
+    assert "/trends?hours=24" in content

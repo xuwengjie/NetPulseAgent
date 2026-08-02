@@ -404,6 +404,52 @@
       padding: 18px;
     }
 
+    .trend-panel {
+      margin-top: 18px;
+    }
+
+    .trend-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(280px, .9fr);
+      gap: 18px;
+      padding: 18px;
+    }
+
+    .trend-list,
+    .trend-top {
+      display: grid;
+      gap: 8px;
+    }
+
+    .trend-row,
+    .trend-target {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) 86px;
+      gap: 10px;
+      align-items: center;
+      min-height: 36px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .trend-target {
+      grid-template-columns: minmax(0, 1fr) 80px 76px;
+      color: var(--ink);
+    }
+
+    .trend-bar {
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e8eee9;
+    }
+
+    .trend-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--cyan), var(--red));
+    }
+
     .monitor-card {
       display: grid;
       grid-template-columns: minmax(0, 1.5fr) minmax(0, 2.2fr) 110px 120px 300px;
@@ -526,7 +572,8 @@
 
       .monitor-form,
       .monitor-stats,
-      .monitor-card {
+      .monitor-card,
+      .trend-body {
         grid-template-columns: 1fr;
       }
 
@@ -647,6 +694,27 @@
       <div id="monitorList" class="monitor-list"></div>
     </section>
 
+    <section class="panel trend-panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">异常趋势</h2>
+          <p class="subtitle">最近 24 小时巡检异常率与高风险目标</p>
+        </div>
+        <button class="btn btn-secondary" type="button" onclick="loadMonitorTrends()">刷新</button>
+      </div>
+      <div id="trendStats" class="monitor-stats"></div>
+      <div class="trend-body">
+        <div>
+          <h3 class="panel-title">小时趋势</h3>
+          <div id="trendHours" class="trend-list"></div>
+        </div>
+        <div>
+          <h3 class="panel-title">异常 Top 目标</h3>
+          <div id="trendTop" class="trend-top"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="panel history">
       <div class="panel-head">
         <h2 class="panel-title">最近诊断</h2>
@@ -675,6 +743,9 @@
     const monitorApi = "/api/v1/monitor-targets";
     const monitorStats = document.querySelector("#monitorStats");
     const monitorList = document.querySelector("#monitorList");
+    const trendStats = document.querySelector("#trendStats");
+    const trendHours = document.querySelector("#trendHours");
+    const trendTop = document.querySelector("#trendTop");
 
     const checkLabels = {
       dns_lookup: "DNS",
@@ -863,18 +934,68 @@
       }).join("");
     }
 
+    function renderMonitorTrends(trends = {}) {
+      const topTargets = trends.top_unhealthy_targets || [];
+      const topTarget = topTargets[0];
+      const cards = [
+        ["24h 巡检", trends.total ?? 0],
+        ["异常次数", trends.abnormal ?? 0],
+        ["异常率", `${trends.abnormal_rate ?? 0}%`],
+        ["最异常目标", topTarget ? topTarget.name : "暂无"]
+      ];
+      trendStats.innerHTML = cards.map(([label, value]) => `
+        <div class="metric">
+          <span>${label}</span>
+          <strong>${value}</strong>
+        </div>
+      `).join("");
+
+      const recentHours = (trends.by_hour || []).slice(-12);
+      const maxTotal = Math.max(...recentHours.map((item) => item.total || 0), 1);
+      trendHours.innerHTML = recentHours.length ? recentHours.map((item) => {
+        const width = Math.max(4, Math.round(((item.abnormal || 0) / maxTotal) * 100));
+        return `
+          <div class="trend-row">
+            <span>${item.hour}</span>
+            <div class="trend-bar"><div class="trend-fill" style="width:${width}%"></div></div>
+            <span>${item.abnormal || 0}/${item.total || 0}</span>
+          </div>
+        `;
+      }).join("") : `<div class="empty">暂无趋势数据</div>`;
+
+      trendTop.innerHTML = topTargets.length ? topTargets.map((item) => `
+        <div class="trend-target">
+          <strong>${item.name}</strong>
+          <span>${item.abnormal_count} 次</span>
+          <span>${statusLabels[item.last_status] || item.last_status}</span>
+        </div>
+      `).join("") : `<div class="empty">暂无异常目标</div>`;
+    }
+
+    async function loadMonitorTrends() {
+      const response = await fetch(`${monitorApi}/trends?hours=24`);
+      const trends = await parseApiResponse(response);
+      renderMonitorTrends(trends);
+    }
+
     async function loadMonitorTargets() {
       try {
-        const [listResponse, statsResponse] = await Promise.all([
+        const [listResponse, statsResponse, trendsResponse] = await Promise.all([
           fetch(`${monitorApi}?page=1&per_page=20`),
-          fetch(`${monitorApi}/statistics`)
+          fetch(`${monitorApi}/statistics`),
+          fetch(`${monitorApi}/trends?hours=24`)
         ]);
         const listPayload = await parseApiResponse(listResponse);
         const statsPayload = await parseApiResponse(statsResponse);
+        const trendsPayload = await parseApiResponse(trendsResponse);
         renderMonitorStats(statsPayload);
+        renderMonitorTrends(trendsPayload);
         renderMonitorTargets(listPayload.items || []);
       } catch (error) {
         monitorStats.innerHTML = "";
+        trendStats.innerHTML = "";
+        trendHours.innerHTML = "";
+        trendTop.innerHTML = "";
         monitorList.innerHTML = `<div class="empty">${error.message}</div>`;
       }
     }
