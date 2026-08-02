@@ -271,7 +271,7 @@
     .agent-chat {
       display: grid;
       gap: 10px;
-      max-height: 260px;
+      max-height: 300px;
       overflow: auto;
       padding: 12px;
       border: 1px solid var(--line);
@@ -279,6 +279,81 @@
       background:
         linear-gradient(180deg, rgba(15, 159, 142, .08), transparent 42%),
         #fbfcfa;
+    }
+
+    .agent-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .agent-stat {
+      min-height: 66px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfa;
+    }
+
+    .agent-stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .agent-stat strong,
+    .agent-task-link {
+      display: block;
+      width: 100%;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.35;
+      word-break: break-word;
+      text-align: left;
+    }
+
+    .agent-task-link {
+      min-height: auto;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .agent-task-link:disabled {
+      cursor: default;
+      opacity: 1;
+    }
+
+    .agent-prompts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .agent-prompt {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #ffffff;
+      color: var(--ink);
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.35;
+      text-align: left;
+    }
+
+    .agent-prompt:hover,
+    .agent-task-link:not(:disabled):hover {
+      color: var(--blue);
+      border-color: rgba(64, 91, 216, .42);
     }
 
     .agent-bubble {
@@ -304,14 +379,26 @@
       color: #ffffff;
     }
 
+    .agent-bubble-system {
+      justify-self: center;
+      max-width: 100%;
+      color: var(--muted);
+      background: transparent;
+      padding: 4px 0;
+      font-size: 12px;
+    }
+
     .agent-input-row {
       display: grid;
+      grid-template-columns: minmax(0, 1fr) 92px;
       gap: 10px;
       margin-top: 12px;
+      align-items: stretch;
     }
 
     .agent-input-row .btn {
       width: 100%;
+      height: auto;
     }
 
     .summary {
@@ -649,6 +736,9 @@
 
       .layout,
       .diagnosis-stack,
+      .agent-summary,
+      .agent-prompts,
+      .agent-input-row,
       .summary,
       .checks {
         grid-template-columns: 1fr;
@@ -732,8 +822,36 @@
               <h2 class="panel-title">Agent 对话诊断</h2>
               <p class="subtitle">描述现象，Agent 会追问必要信息并选择安全诊断工具。</p>
             </div>
+            <div class="toolbar">
+              <button class="btn btn-secondary btn-compact" type="button" onclick="startNewAgentSession()">新对话</button>
+              <button class="btn btn-secondary btn-compact" type="button" onclick="clearAgentConversation()">清空记录</button>
+            </div>
           </div>
           <div class="panel-body">
+            <div class="agent-summary">
+              <div class="agent-stat">
+                <span>当前会话</span>
+                <strong id="agentSessionStatus">新会话</strong>
+              </div>
+              <div class="agent-stat">
+                <span>工具计划</span>
+                <strong id="agentPlanTools">等待规划</strong>
+              </div>
+              <div class="agent-stat">
+                <span>故障意图</span>
+                <strong id="agentIntent">待识别</strong>
+              </div>
+              <div class="agent-stat">
+                <span>关联任务</span>
+                <button id="agentLinkedTask" class="agent-task-link" type="button" onclick="openAgentLinkedTask()" disabled>暂无任务</button>
+              </div>
+            </div>
+            <div class="agent-prompts">
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="我的接口访问很慢，服务名 app">接口访问很慢</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="服务启动不了，帮我检查 Docker 服务 app">服务启动不了</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="Windows 浏览器打不开，但 Ubuntu curl 正常">外部访问异常</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="帮我诊断 http://app:8001/api/v1/config/health，服务名 app">本地健康检查</button>
+            </div>
             <div id="agentChat" class="agent-chat">
               <div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>
             </div>
@@ -876,8 +994,13 @@
     const agentChat = document.querySelector("#agentChat");
     const agentMessageInput = document.querySelector("#agentMessageInput");
     const agentSendButton = document.querySelector("#agent-send-button");
+    const agentSessionStatus = document.querySelector("#agentSessionStatus");
+    const agentPlanTools = document.querySelector("#agentPlanTools");
+    const agentIntent = document.querySelector("#agentIntent");
+    const agentLinkedTask = document.querySelector("#agentLinkedTask");
     let currentTaskId = null;
     let currentAgentSessionId = null;
+    let currentAgentLinkedTaskId = null;
 
     const checkLabels = {
       dns_lookup: "DNS",
@@ -895,6 +1018,22 @@
       healthy: "正常",
       unhealthy: "异常",
       unknown: "未知"
+    };
+
+    const agentStatusLabels = {
+      collecting: "等待补充",
+      running: "诊断中",
+      completed: "已完成",
+      failed: "失败"
+    };
+
+    const agentIntentLabels = {
+      general_diagnosis: "通用诊断",
+      slow_http_api: "接口慢",
+      service_down: "服务不可达",
+      docker_issue: "容器异常",
+      external_access_issue: "外部访问异常",
+      unknown: "待识别"
     };
 
     function setError(message) {
@@ -995,11 +1134,43 @@
       agentChat.scrollTop = agentChat.scrollHeight;
     }
 
+    function renderAgentWelcome() {
+      agentChat.innerHTML = `<div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>`;
+    }
+
+    function resetAgentMeta() {
+      agentSessionStatus.textContent = "新会话";
+      agentPlanTools.textContent = "等待规划";
+      agentIntent.textContent = "待识别";
+      agentLinkedTask.textContent = "暂无任务";
+      agentLinkedTask.disabled = true;
+      currentAgentLinkedTaskId = null;
+    }
+
+    function updateAgentMeta(payload) {
+      currentAgentSessionId = payload.id || currentAgentSessionId;
+      currentAgentLinkedTaskId = payload.last_diagnosis_task_id || null;
+      agentSessionStatus.textContent = currentAgentSessionId
+        ? `会话 #${currentAgentSessionId} · ${agentStatusLabels[payload.status] || payload.status || "处理中"}`
+        : "新会话";
+      agentIntent.textContent = agentIntentLabels[payload.intent] || payload.intent || "待识别";
+      agentPlanTools.textContent = payload.plan?.tools?.length
+        ? payload.plan.tools.map((tool) => checkLabels[tool] || tool).join(" / ")
+        : payload.plan?.required_fields?.length
+          ? "等待补充信息"
+          : "等待规划";
+      agentLinkedTask.textContent = currentAgentLinkedTaskId
+        ? formatTaskLabel(currentAgentLinkedTaskId)
+        : "暂无任务";
+      agentLinkedTask.disabled = !currentAgentLinkedTaskId;
+    }
+
     async function renderAgentReply(payload) {
       const plan = payload.plan;
       const detail = plan?.required_fields?.length
         ? `\n\n还需要补充：${plan.required_fields.join("、")}`
         : "";
+      updateAgentMeta(payload);
       appendAgentBubble("assistant", `${payload.assistant_message || "Agent 已响应"}${detail}`);
 
       if (payload.target_url) {
@@ -1012,6 +1183,38 @@
         await loadTask(payload.last_diagnosis_task_id);
         await loadHistory();
       }
+    }
+
+    function applyAgentPrompt(button) {
+      agentMessageInput.value = button.dataset.agentPrompt || button.textContent.trim();
+      agentMessageInput.focus();
+    }
+
+    function clearAgentConversation() {
+      renderAgentWelcome();
+      if (currentAgentSessionId) {
+        appendAgentBubble("system", `已清空页面记录，继续使用会话 #${currentAgentSessionId}`);
+      }
+      agentMessageInput.focus();
+    }
+
+    function startNewAgentSession() {
+      currentAgentSessionId = null;
+      currentAgentLinkedTaskId = null;
+      agentMessageInput.value = "";
+      renderAgentWelcome();
+      resetAgentMeta();
+      setError("");
+      setLiveStatus("", "等待诊断");
+      agentMessageInput.focus();
+    }
+
+    async function openAgentLinkedTask() {
+      if (!currentAgentLinkedTaskId) {
+        return;
+      }
+      await loadTask(currentAgentLinkedTaskId);
+      reportEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     async function sendAgentMessage() {
@@ -1037,7 +1240,6 @@
           body: JSON.stringify({ message })
         });
         const payload = await parseApiResponse(response);
-        currentAgentSessionId = payload.id;
         await renderAgentReply(payload);
         setLiveStatus(payload.last_diagnosis_task_id ? "healthy" : "warning", payload.status || "Agent 已响应");
       } catch (error) {
@@ -1330,9 +1532,7 @@
       latency.textContent = "--";
       port.textContent = "--";
       reportEl.textContent = "等待诊断结果。";
-      currentAgentSessionId = null;
-      agentChat.innerHTML = `<div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>`;
-      agentMessageInput.value = "";
+      startNewAgentSession();
       renderChecks();
     });
 

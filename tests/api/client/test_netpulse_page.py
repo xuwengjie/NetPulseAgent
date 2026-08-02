@@ -45,3 +45,19 @@ def test_netpulse_page_contains_agent_panel():
     assert "Agent 对话诊断" in content
     assert "sendAgentMessage" in content
     assert "/api/v1/agent/sessions" in content
+
+
+def test_netpulse_page_contains_agent_conversation_controls():
+    html_path = Path("app/static/netpulse.html")
+    content = html_path.read_text(encoding="utf-8")
+
+    assert "新对话" in content
+    assert "清空记录" in content
+    assert "agentSessionStatus" in content
+    assert "agentPlanTools" in content
+    assert "agentLinkedTask" in content
+    assert "clearAgentConversation" in content
+    assert "startNewAgentSession" in content
+    assert "applyAgentPrompt" in content
+    assert "接口访问很慢" in content
+    assert "服务启动不了" in content
