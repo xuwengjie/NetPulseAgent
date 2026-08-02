@@ -350,6 +350,32 @@ class MonitorTargetService:
             hours=hours,
         )
 
+    async def get_target_history(
+        self,
+        db: AsyncSession,
+        target_id: int,
+        limit: int = 20,
+    ) -> dict | None:
+        target = await self.get_target_model(db, target_id)
+        if not target:
+            return None
+
+        result = await db.execute(
+            select(DiagnosisTask)
+            .where(DiagnosisTask.monitor_target_id == target_id)
+            .order_by(DiagnosisTask.created_at.desc())
+            .limit(limit)
+        )
+        tasks = result.scalars().all()
+
+        return {
+            "target": MonitorTargetResponse.model_validate(target),
+            "items": [
+                DiagnosisTaskResponse.model_validate(task)
+                for task in tasks
+            ],
+        }
+
     @staticmethod
     def _apply_diagnosis_result(
         target: MonitorTarget,

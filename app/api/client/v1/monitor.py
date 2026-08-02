@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db, transaction
@@ -7,6 +7,7 @@ from app.schemas.client.monitor import (
     MonitorTargetCreate,
     MonitorTargetResponse,
     MonitorTargetUpdate,
+    MonitorTrendResponse,
 )
 from app.schemas.paginator import Paginator
 from app.schemas.response import ApiResponse
@@ -36,6 +37,16 @@ async def get_monitor_statistics(db: AsyncSession = Depends(get_db)):
     return ApiResponse.success(data=result)
 
 
+@router.get("/trends", response_model=MonitorTrendResponse)
+async def get_monitor_trends(
+    hours: int = Query(24, ge=1, le=168),
+    db: AsyncSession = Depends(get_db),
+):
+    """获取巡检异常趋势统计"""
+    result = await monitor_target_service.get_trends(db, hours=hours)
+    return ApiResponse.success(data=result)
+
+
 @router.get("")
 async def list_monitor_targets(
     page: int = 1,
@@ -55,6 +66,26 @@ async def list_monitor_targets(
     result = await paginator.paginate(page, per_page)
     result = result.map(MonitorTargetResponse)
     return result.response()
+
+
+@router.get("/{target_id}/history")
+async def get_monitor_target_history(
+    target_id: int,
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+):
+    """获取单个巡检目标的诊断历史"""
+    result = await monitor_target_service.get_target_history(
+        db,
+        target_id,
+        limit=limit,
+    )
+    if not result:
+        raise APIException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            message="Monitor target not found",
+        )
+    return ApiResponse.success(data=result)
 
 
 @router.get("/{target_id}", response_model=MonitorTargetResponse)

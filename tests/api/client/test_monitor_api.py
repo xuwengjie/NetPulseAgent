@@ -11,3 +11,5 @@ def test_client_monitor_routes_are_registered():
     assert "/api/v1/monitor-targets/{target_id}/enable" in paths
     assert "/api/v1/monitor-targets/{target_id}/disable" in paths
     assert "/api/v1/monitor-targets/statistics" in paths
+    assert "/api/v1/monitor-targets/trends" in paths
+    assert "/api/v1/monitor-targets/{target_id}/history" in paths

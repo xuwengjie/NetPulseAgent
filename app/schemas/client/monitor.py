@@ -79,3 +79,34 @@ class MonitorTargetStatisticsResponse(BaseSchema):
     disabled: int
     by_status: dict[str, int]
     recent_unhealthy_targets: list[MonitorTargetResponse]
+
+
+class MonitorTrendHourResponse(BaseSchema):
+    hour: str
+    total: int
+    healthy: int
+    warning: int
+    unhealthy: int
+    unknown: int
+    abnormal: int
+
+
+class MonitorTrendTargetResponse(BaseSchema):
+    id: int
+    name: str
+    abnormal_count: int
+    failure_count: int
+    last_status: str
+
+
+class MonitorTrendResponse(BaseSchema):
+    window_hours: int
+    total: int
+    healthy: int
+    warning: int
+    unhealthy: int
+    unknown: int
+    abnormal: int
+    abnormal_rate: float
+    by_hour: list[MonitorTrendHourResponse]
+    top_unhealthy_targets: list[MonitorTrendTargetResponse]
