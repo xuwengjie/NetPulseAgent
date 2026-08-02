@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     HTTP_PROXY: str = "http://127.0.0.1:7890"
     HTTPS_PROXY: str = "http://127.0.0.1:7890"
 
+    # LLM 配置
+    LLM_PROVIDER: str = "rule"
+    LLM_API_KEY: str = ""
+    LLM_BASE_URL: str = ""
+    LLM_MODEL: str = ""
+    LLM_TIMEOUT_SECONDS: int = 30
+
     # 邮件配置
     MAIL_MAILER: str = "smtp"
     MAIL_HOST: str = "localhost"
@@ -70,6 +77,7 @@ class Settings(BaseSettings):
 
     class Config:
         env_file = ".env"
+        extra = "ignore"
         env_file_encoding = "utf-8"  # 可选，指定编码
 
     def __init__(self, **kwargs):
