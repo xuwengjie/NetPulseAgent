@@ -470,6 +470,7 @@ class DiagnosticToolRunner:
                 )
 
             matched_keywords = self._match_log_keywords(output)
+            matched_lines = self._matched_log_lines(output)
             status = "warning" if matched_keywords else "success"
             summary = (
                 f"Docker 服务 {service_name} 日志发现异常关键词"
@@ -485,6 +486,7 @@ class DiagnosticToolRunner:
                     "service_name": service_name,
                     "tail": tail,
                     "matched_keywords": matched_keywords,
+                    "matched_lines": matched_lines,
                     "output": output,
                     "source": "docker_socket",
                 },
@@ -505,11 +507,8 @@ class DiagnosticToolRunner:
                 error=output,
             )
 
-        matched_keywords = [
-            keyword
-            for keyword in ["ERROR", "Exception", "Traceback", "Connection refused"]
-            if keyword.lower() in output.lower()
-        ]
+        matched_keywords = self._match_log_keywords(output)
+        matched_lines = self._matched_log_lines(output)
         status = "warning" if matched_keywords else "success"
         summary = (
             f"Docker 服务 {service_name} 日志发现异常关键词"
@@ -525,6 +524,7 @@ class DiagnosticToolRunner:
                 "service_name": service_name,
                 "tail": tail,
                 "matched_keywords": matched_keywords,
+                "matched_lines": matched_lines,
                 "output": output,
             },
             error=output if matched_keywords else None,
@@ -549,6 +549,25 @@ class DiagnosticToolRunner:
             for keyword, pattern in keyword_patterns.items()
             if re.search(pattern, output, flags=re.IGNORECASE | re.MULTILINE)
         ]
+
+    @classmethod
+    def _matched_log_lines(cls, output: str, max_lines: int = 5) -> list[str]:
+        keyword_patterns = {
+            "ERROR": r"(^|[\s\[:=])ERROR($|[\]\s:])",
+            "Exception": r"\bException\b",
+            "Traceback": r"\bTraceback\b",
+            "Connection refused": r"\bConnection refused\b",
+        }
+        matched = []
+        for line in output.splitlines():
+            if any(
+                re.search(pattern, line, flags=re.IGNORECASE)
+                for pattern in keyword_patterns.values()
+            ):
+                matched.append(line.strip()[:240])
+            if len(matched) >= max_lines:
+                break
+        return matched
 
     def _run_command(self, command: list[str]) -> subprocess.CompletedProcess[str]:
         try:

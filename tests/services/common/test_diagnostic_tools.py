@@ -1,6 +1,7 @@
 import pytest
 
 from app.services.common.diagnostic_tools import (
+    DiagnosticToolRunner,
     ToolResult,
     determine_overall_status,
     parse_target_url,
@@ -91,3 +92,30 @@ def test_tool_result_to_dict_keeps_error_field():
         "data": {"matched_keywords": ["ERROR"]},
         "error": "ERROR connection refused",
     }
+
+
+def test_log_keyword_matching_ignores_logger_names():
+    output = "INFO: uvicorn.error: Shutting down\nINFO: app started"
+
+    assert DiagnosticToolRunner._match_log_keywords(output) == []
+    assert DiagnosticToolRunner._matched_log_lines(output) == []
+
+
+def test_log_keyword_matching_returns_context_lines():
+    output = "\n".join(
+        [
+            "INFO: app started",
+            "ERROR: Exception in ASGI application",
+            "Connection refused while connecting to postgres",
+        ]
+    )
+
+    assert DiagnosticToolRunner._match_log_keywords(output) == [
+        "ERROR",
+        "Exception",
+        "Connection refused",
+    ]
+    assert DiagnosticToolRunner._matched_log_lines(output) == [
+        "ERROR: Exception in ASGI application",
+        "Connection refused while connecting to postgres",
+    ]

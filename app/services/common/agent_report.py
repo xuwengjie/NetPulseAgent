@@ -71,6 +71,7 @@ class AgentReportService:
             )
         if self._has_tool_status(results, "docker_logs", {"warning"}):
             causes.append("- 容器日志出现异常关键词，需要结合日志上下文继续排查。")
+            causes.extend(self._format_log_matches(results))
 
         if not causes:
             causes.append("- 当前关键检测项未发现明显异常。")
@@ -92,6 +93,29 @@ class AgentReportService:
             actions.append("- 使用 `nslookup 域名` 或 `dig 域名` 单独验证 DNS。")
 
         return "\n".join(actions)
+
+    @staticmethod
+    def _format_log_matches(results: list[ToolResult]) -> list[str]:
+        log_result = next(
+            (
+                result
+                for result in results
+                if result.tool == "docker_logs" and result.status == "warning"
+            ),
+            None,
+        )
+        if not log_result:
+            return []
+
+        matched_keywords = log_result.data.get("matched_keywords") or []
+        matched_lines = log_result.data.get("matched_lines") or []
+        formatted = []
+        if matched_keywords:
+            formatted.append(f"- 命中关键词：{', '.join(matched_keywords)}")
+        if matched_lines:
+            formatted.append("- 命中日志行：")
+            formatted.extend(f"  - {line}" for line in matched_lines[:5])
+        return formatted
 
     @staticmethod
     def _format_raw_summary(results: list[ToolResult]) -> str:
