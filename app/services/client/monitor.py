@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.diagnosis import DiagnosisTask
 from app.models.monitor import MonitorTarget
 from app.schemas.client.diagnosis import DiagnosisTaskResponse
 from app.schemas.client.monitor import (
@@ -18,12 +19,125 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def is_abnormal_status(status: str | None) -> bool:
+    return (status or "unknown") != "healthy"
+
+
 def is_target_due(target: MonitorTarget, now: datetime) -> bool:
     if not target.enabled:
         return False
     if target.last_checked_at is None:
         return True
     return (now - target.last_checked_at).total_seconds() >= target.interval_seconds
+
+
+def _to_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _hour_start(value: datetime) -> datetime:
+    value = _to_utc(value)
+    return value.replace(minute=0, second=0, microsecond=0)
+
+
+def _empty_hour_buckets(window_start: datetime, now: datetime) -> dict[datetime, dict]:
+    current = _hour_start(window_start)
+    end = _hour_start(now)
+    buckets = {}
+    while current <= end:
+        buckets[current] = {
+            "hour": current.strftime("%m-%d %H:00"),
+            "total": 0,
+            "healthy": 0,
+            "warning": 0,
+            "unhealthy": 0,
+            "unknown": 0,
+            "abnormal": 0,
+        }
+        current += timedelta(hours=1)
+    return buckets
+
+
+def build_monitor_trend_summary(
+    targets,
+    tasks,
+    now: datetime,
+    hours: int,
+    top_limit: int = 5,
+) -> dict:
+    current_time = _to_utc(now)
+    window_start = current_time - timedelta(hours=hours)
+    target_by_id = {target.id: target for target in targets}
+    buckets = _empty_hour_buckets(window_start, current_time)
+    counts = {
+        "healthy": 0,
+        "warning": 0,
+        "unhealthy": 0,
+        "unknown": 0,
+    }
+    abnormal_by_target: dict[int, int] = {}
+    total = 0
+
+    for task in tasks:
+        monitor_target_id = getattr(task, "monitor_target_id", None)
+        if monitor_target_id is None:
+            continue
+
+        created_at = _to_utc(getattr(task, "created_at"))
+        if created_at < window_start or created_at > current_time:
+            continue
+
+        status = getattr(task, "overall_status", None) or "unknown"
+        if status not in counts:
+            status = "unknown"
+
+        total += 1
+        counts[status] += 1
+
+        bucket = buckets[_hour_start(created_at)]
+        bucket["total"] += 1
+        bucket[status] += 1
+
+        if is_abnormal_status(status):
+            bucket["abnormal"] += 1
+            abnormal_by_target[monitor_target_id] = (
+                abnormal_by_target.get(monitor_target_id, 0) + 1
+            )
+
+    abnormal = counts["warning"] + counts["unhealthy"] + counts["unknown"]
+    top_unhealthy_targets = []
+    for target_id, abnormal_count in sorted(
+        abnormal_by_target.items(),
+        key=lambda item: item[1],
+        reverse=True,
+    )[:top_limit]:
+        target = target_by_id.get(target_id)
+        top_unhealthy_targets.append(
+            {
+                "id": target_id,
+                "name": getattr(target, "name", f"目标 #{target_id}"),
+                "abnormal_count": abnormal_count,
+                "failure_count": getattr(target, "failure_count", 0) if target else 0,
+                "last_status": getattr(target, "last_status", "unknown")
+                if target
+                else "unknown",
+            }
+        )
+
+    return {
+        "window_hours": hours,
+        "total": total,
+        "healthy": counts["healthy"],
+        "warning": counts["warning"],
+        "unhealthy": counts["unhealthy"],
+        "unknown": counts["unknown"],
+        "abnormal": abnormal,
+        "abnormal_rate": round((abnormal / total) * 100, 2) if total else 0.0,
+        "by_hour": list(buckets.values()),
+        "top_unhealthy_targets": top_unhealthy_targets,
+    }
 
 
 class MonitorTargetService:
@@ -217,6 +331,24 @@ class MonitorTargetService:
                 for target in recent_unhealthy_targets
             ],
         }
+
+    async def get_trends(self, db: AsyncSession, hours: int = 24) -> dict:
+        current_time = utc_now()
+        window_start = current_time - timedelta(hours=hours)
+        targets_result = await db.execute(select(MonitorTarget))
+        tasks_result = await db.execute(
+            select(DiagnosisTask)
+            .where(DiagnosisTask.monitor_target_id.isnot(None))
+            .where(DiagnosisTask.created_at >= window_start)
+            .order_by(DiagnosisTask.created_at.asc())
+        )
+
+        return build_monitor_trend_summary(
+            targets=targets_result.scalars().all(),
+            tasks=tasks_result.scalars().all(),
+            now=current_time,
+            hours=hours,
+        )
 
     @staticmethod
     def _apply_diagnosis_result(

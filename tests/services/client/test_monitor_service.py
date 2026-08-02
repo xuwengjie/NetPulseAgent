@@ -3,7 +3,12 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.schemas.client.monitor import MonitorTargetCreate
-from app.services.client.monitor import MonitorTargetService, is_target_due
+from app.services.client.monitor import (
+    MonitorTargetService,
+    build_monitor_trend_summary,
+    is_abnormal_status,
+    is_target_due,
+)
 
 
 def make_target(**overrides):
@@ -26,6 +31,21 @@ def make_target(**overrides):
     return type("MonitorTargetLike", (), values)()
 
 
+def make_task(**overrides):
+    now = datetime.now(timezone.utc)
+    values = {
+        "id": 1,
+        "monitor_target_id": 1,
+        "target_url": "http://localhost:8001/api/v1/config/health",
+        "overall_status": "healthy",
+        "summary": "诊断完成：正常",
+        "created_at": now,
+        "updated_at": now,
+    }
+    values.update(overrides)
+    return type("DiagnosisTaskLike", (), values)()
+
+
 def test_target_without_last_checked_at_is_due():
     now = datetime.now(timezone.utc)
 
@@ -44,6 +64,50 @@ def test_target_after_interval_is_due():
     target = make_target(last_checked_at=now - timedelta(seconds=301))
 
     assert is_target_due(target, now) is True
+
+
+def test_warning_unhealthy_and_unknown_are_abnormal_statuses():
+    assert is_abnormal_status("healthy") is False
+    assert is_abnormal_status("warning") is True
+    assert is_abnormal_status("unhealthy") is True
+    assert is_abnormal_status("unknown") is True
+    assert is_abnormal_status(None) is True
+
+
+def test_build_monitor_trend_summary_groups_tasks_by_window_and_target():
+    now = datetime(2026, 8, 2, 14, 30, tzinfo=timezone.utc)
+    target_a = make_target(id=1, name="本地健康检查", last_status="unhealthy", failure_count=2)
+    target_b = make_target(id=2, name="外部站点检查", last_status="healthy", failure_count=0)
+    tasks = [
+        make_task(id=1, monitor_target_id=1, overall_status="healthy", created_at=now - timedelta(hours=1)),
+        make_task(id=2, monitor_target_id=1, overall_status="unhealthy", created_at=now - timedelta(hours=1)),
+        make_task(id=3, monitor_target_id=1, overall_status="warning", created_at=now - timedelta(hours=2)),
+        make_task(id=4, monitor_target_id=2, overall_status="healthy", created_at=now - timedelta(hours=3)),
+        make_task(id=5, monitor_target_id=2, overall_status="unhealthy", created_at=now - timedelta(hours=25)),
+        make_task(id=6, monitor_target_id=None, overall_status="unhealthy", created_at=now - timedelta(hours=1)),
+    ]
+
+    result = build_monitor_trend_summary(
+        targets=[target_a, target_b],
+        tasks=tasks,
+        now=now,
+        hours=24,
+        top_limit=3,
+    )
+
+    assert result["window_hours"] == 24
+    assert result["total"] == 4
+    assert result["healthy"] == 2
+    assert result["warning"] == 1
+    assert result["unhealthy"] == 1
+    assert result["unknown"] == 0
+    assert result["abnormal"] == 2
+    assert result["abnormal_rate"] == 50.0
+    assert result["top_unhealthy_targets"][0]["id"] == 1
+    assert result["top_unhealthy_targets"][0]["abnormal_count"] == 2
+    assert result["top_unhealthy_targets"][0]["failure_count"] == 2
+    assert result["by_hour"][-2]["total"] == 2
+    assert result["by_hour"][-2]["abnormal"] == 1
 
 
 class FakeScalarResult:
