@@ -1,12 +1,14 @@
 # NetPulse Agent V3 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Execution mode:** Inline Execution. V3 is implemented step by step in the current session/worktree to keep context continuous. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build V3 Agent 自主规划能力: natural-language diagnosis input, safe tool planning, multi-turn follow-up, and optional real LLM report generation.
 
 **Architecture:** V3 adds a lightweight Agent layer beside the existing V1 diagnosis and V2 monitor layers. `AgentPlanner` converts natural language into a safe `AgentPlan`; `AgentOrchestratorService` persists conversations, decides whether to ask follow-up questions, triggers `DiagnosisService`, and calls `LLMProvider` for final reports. Existing diagnostic tools remain the only execution path.
 
 **Tech Stack:** FastAPI, SQLAlchemy Async ORM, Alembic, PostgreSQL, Pydantic, Starlette threadpool, Python standard library HTTP client, Docker Engine socket integration, HTML/CSS/JavaScript, pytest.
+
+**Current status:** V3 foundation is implemented through Agent sessions, rule Planner, LLM Provider fallback, selected diagnostic tools, Agent API, and the `/client/netpulse` Agent chat panel. Ubuntu Docker runtime still needs `alembic upgrade head` after pulling this version because V3 adds `agent_sessions`, `agent_messages`, and `diagnosis_tasks.agent_session_id`.
 
 ## Global Constraints
 
@@ -2354,4 +2356,3 @@ Type consistency:
 - `DiagnosisReportContext` is defined in Task 3 and consumed in Task 5.
 - `create_task_from_agent()` is defined in Task 4 and consumed in Task 5.
 - `/api/v1/agent` is registered in Task 5 and used by Task 6 frontend code.
-

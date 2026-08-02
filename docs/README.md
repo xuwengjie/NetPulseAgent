@@ -5,7 +5,7 @@
 ## 推荐阅读顺序
 
 1. [项目讲解材料](interview/01-项目讲解材料.md)
-   - 面向零基础读者和面试官，教学式讲清楚项目背景、设计思路、实现步骤、项目架构、V1 到 V2 演进和面试高频问答。
+   - 面向零基础读者和面试官，教学式讲清楚项目背景、设计思路、实现步骤、项目架构、V1 到 V3 演进和面试高频问答。
 
 2. [问题与复盘材料](interview/02-问题与复盘材料.md)
    - 整理开发过程中的问题、根因、解决方案和技术取舍，重点说明为什么选择当前方案、为什么不选择其他方案。
@@ -27,6 +27,12 @@
 
 8. [Docker 部署文档](architecture/docker-deployment.md)
    - 记录 Docker Compose、Redis、Celery、容器运行和排障相关说明。
+
+9. [V3 Agent 自主规划设计](superpowers/specs/2026-08-02-netpulse-agent-v3-design.md)
+   - 记录自然语言输入、规则 Planner、工具白名单、多轮追问和 LLM Provider 设计。
+
+10. [V3 实施计划](superpowers/plans/2026-08-02-netpulse-agent-v3.md)
+   - 记录 V3 从数据模型、Planner、LLM Provider、Agent API 到前端面板的开发拆解。
 
 ## 当前项目状态
 
@@ -52,6 +58,15 @@ V2 已完成定时巡检闭环：
 - 手动诊断和巡检任务支持 Markdown 报告导出。
 - `/client/netpulse` 巡检目标管理区域。
 
+V3 已完成 Agent 自主规划基础闭环：
+
+- 用户可以在 `/client/netpulse` 的 Agent 对话诊断面板输入自然语言问题。
+- Agent Planner 会提取 HTTP/HTTPS URL、Docker 服务名和故障意图。
+- Agent 只允许选择白名单内的诊断工具，不执行任意 Shell 命令。
+- 信息不足时，Agent 会追问目标 URL 等必要字段；用户补充后继续同一会话。
+- 信息完整时，Agent 会调用已有诊断服务创建 `diagnosis_tasks`，并通过 `agent_session_id` 建立会话关联。
+- LLM Provider 默认使用规则模式，无需 API Key；配置 OpenAI-compatible 接口后可生成更自然的报告。
+
 这两份面试材料建议作为 GitHub 项目介绍的重点入口：先用讲解材料建立项目全貌，再用复盘材料回答面试官关于排障、取舍和工程能力的追问。
 
 ## 常用入口
@@ -64,6 +79,8 @@ V2 已完成定时巡检闭环：
 | 健康检查 | `/api/v1/config/health` |
 | 创建诊断任务 | `POST /api/v1/diagnosis/tasks` |
 | 查询诊断历史 | `GET /api/v1/diagnosis/tasks` |
+| 创建 Agent 会话 | `POST /api/v1/agent/sessions` |
+| 继续 Agent 对话 | `POST /api/v1/agent/sessions/{session_id}/messages` |
 | 巡检目标 | `GET /api/v1/monitor-targets` |
 | 异常趋势 | `GET /api/v1/monitor-targets/trends?hours=24` |
 | 报告导出 | `GET /api/v1/diagnosis/tasks/{task_id}/export` |
@@ -79,4 +96,5 @@ V2 已完成定时巡检闭环：
 - 为什么要区分“目标 #id”和“任务 #id”，避免运维人员在排障时混淆长期巡检配置和单次诊断记录。
 - 为什么巡检目标使用软删除归档，而不是同步删除历史诊断任务。
 - 为什么 V2 先做 Markdown 导出，而不是一开始做 PDF / Word。
+- V3 为什么采用“规则 Planner + 可插拔 LLM Provider”，而不是让大模型直接执行命令。
 - 如何从 V1 单次诊断演进到 V2 定时巡检、V3 Agent 自主规划。
