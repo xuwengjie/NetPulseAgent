@@ -6,8 +6,10 @@
   <title>NetPulse Agent</title>
   <style>
     :root {
-      --paper: #f5f7f3;
+      --paper: #eef3f1;
+      --paper-grid: rgba(23, 33, 28, .05);
       --panel: #ffffff;
+      --panel-soft: #f8faf8;
       --ink: #17211c;
       --muted: #6a746f;
       --line: #dce4dd;
@@ -29,8 +31,8 @@
       min-height: 100vh;
       color: var(--ink);
       background:
-        linear-gradient(90deg, rgba(23, 33, 28, .045) 1px, transparent 1px),
-        linear-gradient(180deg, rgba(23, 33, 28, .045) 1px, transparent 1px),
+        linear-gradient(90deg, var(--paper-grid) 1px, transparent 1px),
+        linear-gradient(180deg, var(--paper-grid) 1px, transparent 1px),
         var(--paper);
       background-size: 32px 32px;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -134,18 +136,29 @@
       background: var(--red);
     }
 
-    .layout {
+    .workbench-grid {
       display: grid;
-      grid-template-columns: 360px minmax(0, 1fr) 460px;
+      grid-template-columns: minmax(360px, .82fr) minmax(0, 1.18fr);
       gap: 18px;
       padding-top: 18px;
       align-items: start;
     }
 
-    .diagnosis-stack {
+    .agent-workspace,
+    .result-workspace {
       display: grid;
       gap: 18px;
       min-width: 0;
+    }
+
+    .result-workspace {
+      grid-template-rows: auto minmax(460px, 1fr);
+    }
+
+    .ops-workspace {
+      display: grid;
+      gap: 18px;
+      margin-top: 18px;
     }
 
     .panel {
@@ -175,6 +188,68 @@
 
     .panel-body {
       padding: 18px;
+    }
+
+    .agent-panel {
+      border-color: rgba(15, 159, 142, .28);
+    }
+
+    .agent-panel .panel-head {
+      background:
+        linear-gradient(90deg, rgba(23, 33, 28, .96), rgba(29, 52, 47, .94));
+      color: #fff;
+      border-bottom-color: rgba(255, 255, 255, .12);
+    }
+
+    .agent-panel .subtitle {
+      color: rgba(255, 255, 255, .68);
+    }
+
+    .agent-command-bar .btn-secondary {
+      color: #fff;
+      background: rgba(255, 255, 255, .12);
+      border-color: rgba(255, 255, 255, .22);
+    }
+
+    .manual-diagnosis-details {
+      box-shadow: none;
+    }
+
+    .manual-diagnosis-details summary {
+      min-height: 52px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      font-weight: 900;
+      border-bottom: 1px solid transparent;
+      list-style: none;
+    }
+
+    .manual-diagnosis-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .manual-diagnosis-details summary::after {
+      content: "+";
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      color: var(--muted);
+      background: var(--panel-soft);
+    }
+
+    .manual-diagnosis-details[open] summary {
+      border-bottom-color: var(--line);
+    }
+
+    .manual-diagnosis-details[open] summary::after {
+      content: "-";
     }
 
     .field {
@@ -327,6 +402,33 @@
     .agent-task-link:disabled {
       cursor: default;
       opacity: 1;
+    }
+
+    .tool-plan-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tool-plan-step {
+      min-height: 42px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-soft);
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .tool-plan-step span {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
     }
 
     .agent-prompts {
@@ -708,16 +810,8 @@
     }
 
     @media (max-width: 1180px) {
-      .layout {
-        grid-template-columns: 340px minmax(0, 1fr);
-      }
-
-      .diagnosis-stack {
-        grid-row: span 2;
-      }
-
-      .report-panel {
-        grid-column: 1 / -1;
+      .workbench-grid {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -734,11 +828,13 @@
         flex-direction: column;
       }
 
-      .layout,
-      .diagnosis-stack,
+      .workbench-grid,
+      .agent-workspace,
+      .result-workspace,
       .agent-summary,
       .agent-prompts,
       .agent-input-row,
+      .tool-plan-strip,
       .summary,
       .checks {
         grid-template-columns: 1fr;
@@ -783,12 +879,62 @@
       </div>
     </header>
 
-    <section class="layout">
-      <div class="diagnosis-stack">
-        <section class="panel">
+    <section class="workbench-grid">
+      <section class="agent-workspace">
+        <section class="panel agent-panel">
           <div class="panel-head">
-            <h2 class="panel-title">诊断输入</h2>
+            <div>
+              <h2 class="panel-title">Agent 对话诊断</h2>
+              <p class="subtitle">描述现象，Agent 会追问必要信息并选择安全诊断工具。</p>
+            </div>
+            <div class="toolbar agent-command-bar">
+              <button class="btn btn-secondary btn-compact" type="button" onclick="startNewAgentSession()">新对话</button>
+              <button class="btn btn-secondary btn-compact" type="button" onclick="clearAgentConversation()">清空记录</button>
+            </div>
           </div>
+          <div class="panel-body">
+            <div class="agent-summary">
+              <div class="agent-stat">
+                <span>当前会话</span>
+                <strong id="agentSessionStatus">新会话</strong>
+              </div>
+              <div class="agent-stat">
+                <span>工具计划</span>
+                <strong id="agentPlanTools">等待规划</strong>
+              </div>
+              <div class="agent-stat">
+                <span>故障意图</span>
+                <strong id="agentIntent">待识别</strong>
+              </div>
+              <div class="agent-stat">
+                <span>关联任务</span>
+                <button id="agentLinkedTask" class="agent-task-link" type="button" onclick="openAgentLinkedTask()" disabled>暂无任务</button>
+              </div>
+            </div>
+            <div class="tool-plan-strip" aria-hidden="true">
+              <div class="tool-plan-step"><span>1. 理解现象</span>识别意图</div>
+              <div class="tool-plan-step"><span>2. 补齐信息</span>URL / 服务名</div>
+              <div class="tool-plan-step"><span>3. 选择工具</span>白名单检测</div>
+              <div class="tool-plan-step"><span>4. 输出报告</span>关联任务</div>
+            </div>
+            <div class="agent-prompts">
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="接口响应很慢，地址 http://app:8001/api/v1/config/health，服务名 app">接口访问很慢</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="服务启动不了，帮我检查 Docker 服务 app">服务启动不了</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="Windows 浏览器打不开，但 Ubuntu curl 正常">外部访问异常</button>
+              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="帮我诊断 http://app:8001/api/v1/config/health，服务名 app，看看日志有没有 ERROR">日志异常排查</button>
+            </div>
+            <div id="agentChat" class="agent-chat">
+              <div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>
+            </div>
+            <div class="agent-input-row">
+              <textarea id="agentMessageInput" rows="3" placeholder="例如：我的接口访问很慢，服务名 app"></textarea>
+              <button id="agent-send-button" class="btn btn-primary" type="button" onclick="sendAgentMessage()">发送</button>
+            </div>
+          </div>
+        </section>
+
+        <details class="panel manual-diagnosis-details">
+          <summary>高级手动诊断</summary>
           <div class="panel-body">
             <form id="diagnosis-form">
               <div class="field">
@@ -814,97 +960,54 @@
             </div>
             <div id="error-box" class="error-box"></div>
           </div>
-        </section>
-
-        <section class="panel agent-panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Agent 对话诊断</h2>
-              <p class="subtitle">描述现象，Agent 会追问必要信息并选择安全诊断工具。</p>
-            </div>
-            <div class="toolbar">
-              <button class="btn btn-secondary btn-compact" type="button" onclick="startNewAgentSession()">新对话</button>
-              <button class="btn btn-secondary btn-compact" type="button" onclick="clearAgentConversation()">清空记录</button>
-            </div>
-          </div>
-          <div class="panel-body">
-            <div class="agent-summary">
-              <div class="agent-stat">
-                <span>当前会话</span>
-                <strong id="agentSessionStatus">新会话</strong>
-              </div>
-              <div class="agent-stat">
-                <span>工具计划</span>
-                <strong id="agentPlanTools">等待规划</strong>
-              </div>
-              <div class="agent-stat">
-                <span>故障意图</span>
-                <strong id="agentIntent">待识别</strong>
-              </div>
-              <div class="agent-stat">
-                <span>关联任务</span>
-                <button id="agentLinkedTask" class="agent-task-link" type="button" onclick="openAgentLinkedTask()" disabled>暂无任务</button>
-              </div>
-            </div>
-            <div class="agent-prompts">
-              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="接口响应很慢，地址 http://app:8001/api/v1/config/health，服务名 app">接口访问很慢</button>
-              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="服务启动不了，帮我检查 Docker 服务 app">服务启动不了</button>
-              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="Windows 浏览器打不开，但 Ubuntu curl 正常">外部访问异常</button>
-              <button class="agent-prompt" type="button" onclick="applyAgentPrompt(this)" data-agent-prompt="帮我诊断 http://app:8001/api/v1/config/health，服务名 app，看看日志有没有 ERROR">日志异常排查</button>
-            </div>
-            <div id="agentChat" class="agent-chat">
-              <div class="agent-bubble agent-bubble-assistant">请描述你遇到的网络或服务问题，例如接口访问慢、服务不可达、日志异常。</div>
-            </div>
-            <div class="agent-input-row">
-              <textarea id="agentMessageInput" rows="3" placeholder="例如：我的接口访问很慢，服务名 app"></textarea>
-              <button id="agent-send-button" class="btn btn-primary" type="button" onclick="sendAgentMessage()">发送</button>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h2 class="panel-title">检测矩阵</h2>
-          <span id="task-label" class="chip">未创建任务</span>
-        </div>
-        <div class="panel-body">
-          <div class="summary">
-            <div class="metric">
-              <span>总体状态</span>
-              <strong id="overall-status">Idle</strong>
-            </div>
-            <div class="metric">
-              <span>HTTP 耗时</span>
-              <strong id="latency">--</strong>
-            </div>
-            <div class="metric">
-              <span>目标端口</span>
-              <strong id="port">--</strong>
-            </div>
-          </div>
-          <div id="checks" class="checks"></div>
-        </div>
+        </details>
       </section>
 
-      <section class="panel report-panel">
-        <div class="panel-head">
-          <h2 class="panel-title">Agent 报告</h2>
-          <div class="toolbar">
-            <span id="report-state" class="chip">暂无报告</span>
-            <button id="export-report-button" class="btn btn-secondary btn-compact" type="button" onclick="exportDiagnosisReport()" disabled>导出</button>
+      <section class="result-workspace">
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">检测矩阵</h2>
+            <span id="task-label" class="chip">未创建任务</span>
           </div>
-        </div>
-        <div id="reportContext" class="report-context">
-          <span>诊断任务：暂无</span>
-          <span>来源：暂无</span>
-          <span>关联巡检目标：暂无</span>
-        </div>
-        <pre id="report" class="report">等待诊断结果。</pre>
+          <div class="panel-body">
+            <div class="summary">
+              <div class="metric">
+                <span>总体状态</span>
+                <strong id="overall-status">Idle</strong>
+              </div>
+              <div class="metric">
+                <span>HTTP 耗时</span>
+                <strong id="latency">--</strong>
+              </div>
+              <div class="metric">
+                <span>目标端口</span>
+                <strong id="port">--</strong>
+              </div>
+            </div>
+            <div id="checks" class="checks"></div>
+          </div>
+        </section>
+
+        <section class="panel report-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Agent 报告</h2>
+            <div class="toolbar">
+              <span id="report-state" class="chip">暂无报告</span>
+              <button id="export-report-button" class="btn btn-secondary btn-compact" type="button" onclick="exportDiagnosisReport()" disabled>导出</button>
+            </div>
+          </div>
+          <div id="reportContext" class="report-context">
+            <span>诊断任务：暂无</span>
+            <span>来源：暂无</span>
+            <span>关联巡检目标：暂无</span>
+          </div>
+          <pre id="report" class="report">等待诊断结果。</pre>
+        </section>
       </section>
     </section>
 
-    <section class="panel monitor-panel">
+    <section class="ops-workspace">
+      <section class="panel monitor-panel">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">巡检目标</h2>
@@ -935,7 +1038,7 @@
       <div id="monitorList" class="monitor-list"></div>
     </section>
 
-    <section class="panel trend-panel">
+      <section class="panel trend-panel">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">异常趋势</h2>
@@ -956,12 +1059,13 @@
       </div>
     </section>
 
-    <section class="panel history">
+      <section class="panel history">
       <div class="panel-head">
         <h2 class="panel-title">最近诊断</h2>
         <button id="refresh-history" class="btn btn-secondary" type="button">刷新</button>
       </div>
       <div id="history-body"></div>
+      </section>
     </section>
   </main>
 

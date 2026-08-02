@@ -61,3 +61,17 @@ def test_netpulse_page_contains_agent_conversation_controls():
     assert "applyAgentPrompt" in content
     assert "接口访问很慢" in content
     assert "服务启动不了" in content
+
+
+def test_netpulse_page_uses_workbench_layout():
+    html_path = Path("app/static/netpulse.html")
+    content = html_path.read_text(encoding="utf-8")
+
+    assert "workbench-grid" in content
+    assert "agent-workspace" in content
+    assert "result-workspace" in content
+    assert "ops-workspace" in content
+    assert "manual-diagnosis-details" in content
+    assert "agent-command-bar" in content
+    assert "tool-plan-strip" in content
+    assert "高级手动诊断" in content
