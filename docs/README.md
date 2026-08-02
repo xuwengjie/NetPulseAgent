@@ -28,10 +28,13 @@
 8. [Docker 部署文档](architecture/docker-deployment.md)
    - 记录 Docker Compose、Redis、Celery、容器运行和排障相关说明。
 
-9. [V3 Agent 自主规划设计](superpowers/specs/2026-08-02-netpulse-agent-v3-design.md)
+9. [V3 GitHub 下载与部署实现过程](deployment/NetPulse-Agent-V3-GitHub部署实现过程.md)
+   - 记录从 GitHub 拉取 V3 分支、创建 `.env`、启动 Docker Compose、执行迁移、配置 DeepSeek 和验证 Agent 诊断的完整步骤。
+
+10. [V3 Agent 自主规划设计](superpowers/specs/2026-08-02-netpulse-agent-v3-design.md)
    - 记录自然语言输入、规则 Planner、工具白名单、多轮追问和 LLM Provider 设计。
 
-10. [V3 实施计划](superpowers/plans/2026-08-02-netpulse-agent-v3.md)
+11. [V3 实施计划](superpowers/plans/2026-08-02-netpulse-agent-v3.md)
    - 记录 V3 从数据模型、Planner、LLM Provider、Agent API 到前端面板的开发拆解。
 
 ## 当前项目状态
