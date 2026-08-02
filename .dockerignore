@@ -47,6 +47,7 @@ docker-deployment.md
 celerybeat-schedule.db
 
 # 测试覆盖率
+.pytest_cache/
 .coverage
 htmlcov/
 
