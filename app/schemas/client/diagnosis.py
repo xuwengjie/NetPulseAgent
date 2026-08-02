@@ -28,6 +28,7 @@ class DiagnosisTaskResponse(BaseResponseSchema):
     port: int
     docker_service: Optional[str] = None
     monitor_target_id: Optional[int] = None
+    agent_session_id: Optional[int] = None
     status: str
     overall_status: str
     summary: Optional[str] = None

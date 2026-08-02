@@ -39,6 +39,7 @@ def test_response_schema_validates_from_model_like_object():
             "port": 8001,
             "docker_service": "app",
             "monitor_target_id": None,
+            "agent_session_id": 12,
             "status": "success",
             "overall_status": "healthy",
             "summary": "服务正常",
@@ -55,6 +56,7 @@ def test_response_schema_validates_from_model_like_object():
     assert response.id == 1
     assert response.target_url == "http://localhost:8001/health"
     assert response.monitor_target_id is None
+    assert response.agent_session_id == 12
     assert response.raw_results == []
 
 
