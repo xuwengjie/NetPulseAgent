@@ -42,7 +42,7 @@ class AgentOrchestratorService:
         db.add(session)
         await db.flush()
         await self._add_message(db, session.id, "user", payload.message, {})
-        return await self._respond(db, session, plan)
+        return await self._respond(db, session, plan, payload.message)
 
     async def continue_session(
         self,
@@ -68,19 +68,21 @@ class AgentOrchestratorService:
         session.target_url = plan.target_url
         session.docker_service = plan.docker_service
         session.summary = plan.reason
-        return await self._respond(db, session, plan)
+        return await self._respond(db, session, plan, message)
 
     async def _respond(
         self,
         db: AsyncSession,
         session: AgentSession,
         plan: AgentPlan,
+        user_message: str,
     ) -> AgentSessionResponse:
         provider = self.llm_provider or get_llm_provider()
         if plan.required_fields:
             assistant_message = await provider.generate_agent_reply(
                 plan.intent,
                 plan.required_fields,
+                user_message,
             )
             await self._add_message(
                 db,

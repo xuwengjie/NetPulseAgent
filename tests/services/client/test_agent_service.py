@@ -39,7 +39,15 @@ class FakePlanner:
 
 
 class FakeProvider:
-    async def generate_agent_reply(self, intent, required_fields):
+    def __init__(self):
+        self.agent_reply_called_with = None
+
+    async def generate_agent_reply(self, intent, required_fields, message=None):
+        self.agent_reply_called_with = {
+            "intent": intent,
+            "required_fields": required_fields,
+            "message": message,
+        }
         return "请补充目标 URL"
 
     async def generate_diagnosis_report(self, context):
@@ -101,20 +109,26 @@ def agent_plan_ready():
 async def test_create_session_collects_missing_url(agent_plan_missing_url):
     db = FakeDbSession()
     diagnosis = FakeDiagnosisService()
+    provider = FakeProvider()
     service = AgentOrchestratorService(
         planner=FakePlanner(agent_plan_missing_url),
         diagnosis=diagnosis,
-        llm_provider=FakeProvider(),
+        llm_provider=provider,
     )
 
     response = await service.create_session(
         db,
-        AgentSessionCreate(message="我的接口访问很慢"),
+        AgentSessionCreate(message="你是什么模型"),
     )
 
     assert response.status == "collecting"
     assert response.last_diagnosis_task_id is None
     assert "URL" in response.assistant_message
+    assert provider.agent_reply_called_with == {
+        "intent": "slow_http_api",
+        "required_fields": ["target_url"],
+        "message": "你是什么模型",
+    }
     assert diagnosis.called_with is None
 
 
